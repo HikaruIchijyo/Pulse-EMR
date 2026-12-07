@@ -6,6 +6,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -47,11 +49,40 @@ fun statusColor(status: String, c: ColorScheme): Color? = when (status) {
 }
 
 @Composable
-fun PulseCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun PulseCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    color: Color = MaterialTheme.colorScheme.surfaceContainer,
+    content: @Composable ColumnScope.() -> Unit
+) {
     val shape = RoundedCornerShape(20.dp)
     val m = if (onClick != null) modifier.fillMaxWidth().clickable(onClick = onClick) else modifier.fillMaxWidth()
-    Surface(modifier = m, shape = shape, color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+    Surface(modifier = m, shape = shape, color = color, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column(Modifier.padding(14.dp), content = content)
+    }
+}
+
+@Composable
+fun RxRow(item: com.pulse.emr.data.RxItem, onEdit: () -> Unit, onDelete: () -> Unit) {
+    val isInjection = item.route.equals("IV", true) || item.route.equals("IM", true) || item.route.equals("SC", true) || item.dosageForm.equals("Inj", true) || item.dosageForm.equals("Infusion", true)
+    val line = buildString {
+        append(item.dosageForm)
+        if (item.name.isNotBlank()) append(" ").append(item.name)
+        if (item.strength.isNotBlank()) append(" ").append(item.strength)
+        if (isInjection && item.fluid.isNotBlank()) append(" in ").append(item.fluid)
+        else if (item.dose.isNotBlank()) append(" - ").append(item.dose)
+    }.trim()
+    val meta = listOfNotNull(item.route.takeIf { it.isNotBlank() }, item.frequency.takeIf { it.isNotBlank() }, item.duration.takeIf { it.isNotBlank() }).joinToString(" · ")
+    PulseCard {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text(line, fontWeight = FontWeight.Medium, maxLines = 2)
+                Text(meta.ifBlank { "No details" }, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                if (item.instruction.isNotBlank()) Text(item.instruction, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, maxLines = 2)
+            }
+            IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Edit, "Edit") }
+            IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.DeleteOutline, "Delete", tint = MaterialTheme.colorScheme.error) }
+        }
     }
 }
 

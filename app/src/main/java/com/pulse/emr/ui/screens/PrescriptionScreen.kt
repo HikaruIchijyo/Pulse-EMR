@@ -159,29 +159,6 @@ fun PrescriptionScreen(vm: PulseViewModel, visitId: Long, onBack: () -> Unit) {
     }
 }
 
-@Composable
-private fun RxRow(item: RxItem, onEdit: () -> Unit, onDelete: () -> Unit) {
-    val isInjection = item.route.equals("IV", true) || item.route.equals("IM", true) || item.route.equals("SC", true) || item.dosageForm.equals("Inj", true) || item.dosageForm.equals("Infusion", true)
-    val line = buildString {
-        append(item.dosageForm)
-        if (item.name.isNotBlank()) append(" ").append(item.name)
-        if (item.strength.isNotBlank()) append(" ").append(item.strength)
-        if (isInjection && item.fluid.isNotBlank()) append(" in ").append(item.fluid)
-        else if (item.dose.isNotBlank()) append(" - ").append(item.dose)
-    }.trim()
-    val meta = listOfNotNull(item.route.takeIf { it.isNotBlank() }, item.frequency.takeIf { it.isNotBlank() }, item.duration.takeIf { it.isNotBlank() }).joinToString(" · ")
-    PulseCard {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Text(line, fontWeight = FontWeight.Medium, maxLines = 2)
-                Text(meta.ifBlank { "No details" }, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
-                if (item.instruction.isNotBlank()) Text(item.instruction, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, maxLines = 2)
-            }
-            IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Edit, "Edit") }
-            IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.DeleteOutline, "Delete", tint = MaterialTheme.colorScheme.error) }
-        }
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

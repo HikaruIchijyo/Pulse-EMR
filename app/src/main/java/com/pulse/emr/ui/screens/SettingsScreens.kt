@@ -192,7 +192,8 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
     LaunchedEffect(settings.backupFolderUri) { vm.refreshBackupInfo() }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
-            vm.setBackupFolder(uri)
+            val name = uri.lastPathSegment?.substringAfterLast(':') ?: "Selected folder"
+            vm.setBackupFolder(uri, name)
             status = "Backup folder selected."
         }
     }
