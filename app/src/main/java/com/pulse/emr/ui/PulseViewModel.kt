@@ -147,6 +147,16 @@ class PulseViewModel(
         onResult(BackupManager.mergeIntoCurrent(appContext, uri, repo))
     }
 
+    fun deleteAllData(onDone: (BackupManager.Result) -> Unit) = viewModelScope.launch(Dispatchers.IO) {
+        runCatching {
+            repo.clearAllClinicalData()
+            // Clear generated PDF cache only; do NOT touch backups (SAF/Drive/local backup folders).
+            appContext.cacheDir.listFiles()?.forEach { runCatching { it.deleteRecursively() } }
+            BackupManager.Result(true, "All app data deleted. Backups were not touched.")
+        }.onSuccess { withContext(Dispatchers.Main) { onDone(it) } }
+         .onFailure { withContext(Dispatchers.Main) { onDone(BackupManager.Result(false, "Delete failed: ${it.message}")) } }
+    }
+
     private suspend fun freshDriveToken(fallback: String? = null): String? {
         val refreshed = withContext(Dispatchers.IO) {
             val acct = com.google.android.gms.auth.api.signin.GoogleSignIn.getLastSignedInAccount(appContext)

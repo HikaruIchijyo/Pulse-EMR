@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.14
+
+- Fixed Google sign-in error reporting (copyable, actionable message; error 10/DEVELOPER_ERROR explains OAuth console setup).
+- Settings redesign: profile avatar + name at top, Google Drive status in profile card, cardified settings (Appearance first), no section headers.
+- Removed last-backup card from home screen.
+- Added Delete all data (with warning, backup-before-delete option, confirmation). Backups are not deleted.
+
 ## v0.1.13
 
 - Google Drive sync: real Google Sign-In (OAuth) — pick a device Google account, allow Drive access, connected (no manual token/password). Two-way encrypted sync (download & merge, then upload).

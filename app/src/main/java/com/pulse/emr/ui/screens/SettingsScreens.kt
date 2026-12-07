@@ -21,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,38 +49,81 @@ import kotlinx.coroutines.withContext
 
 private data class SettingsEntry(val icon: ImageVector, val title: String, val body: String, val dest: Dest)
 
-private data class SettingsGroup(val title: String, val entries: List<SettingsEntry>)
-
-private val SETTINGS_GROUPS: List<SettingsGroup> = listOf(
-    SettingsGroup("Profile", listOf(
-        SettingsEntry(Icons.Rounded.Badge, "Doctor & clinic profile", "Name, PMDC, clinic details", Dest.SettingsProfile),
-        SettingsEntry(Icons.Rounded.Description, "Prescription letterhead", "PHC format & templates", Dest.SettingsLetterhead)
-    )),
-    SettingsGroup("Data & security", listOf(
-        SettingsEntry(Icons.Rounded.Backup, "Backup & Google Drive sync", "Local backups and Google Drive sync", Dest.SettingsBackup),
-        SettingsEntry(Icons.Rounded.Lock, "Privacy & security", "App lock and data safety", Dest.SettingsPrivacy),
-        SettingsEntry(Icons.Rounded.Palette, "Appearance", "Theme, AMOLED & accent color", Dest.SettingsAppearance)
-    )),
-    SettingsGroup("Tools", listOf(
-        SettingsEntry(Icons.Rounded.Build, "Tools", "Medicines, diagnoses, symptoms, scores", Dest.SettingsTools)
-    )),
-    SettingsGroup("About", listOf(
-        SettingsEntry(Icons.Rounded.Info, "About", "Version & data info", Dest.SettingsAbout)
-    ))
-)
-
 @Composable
-fun SettingsHomeScreen(onOpen: (Dest) -> Unit) {
+fun SettingsHomeScreen(vm: PulseViewModel, onOpen: (Dest) -> Unit) {
+    val settings by vm.settingsState.collectAsState()
     var query by remember { mutableStateOf("") }
     val q = query.trim().lowercase(Locale.getDefault())
-    val groups = SETTINGS_GROUPS.map { g ->
-        g.copy(entries = g.entries.filter {
-            q.isBlank() || it.title.lowercase(Locale.getDefault()).contains(q) || it.body.lowercase(Locale.getDefault()).contains(q) || g.title.lowercase(Locale.getDefault()).contains(q)
-        })
-    }.filter { it.entries.isNotEmpty() }
+
+    val entries = listOf(
+        SettingsEntry(Icons.Rounded.Palette, "Appearance", "Theme, AMOLED & accent color", Dest.SettingsAppearance),
+        SettingsEntry(Icons.Rounded.Badge, "Doctor & clinic profile", "Name, PMDC, clinic details", Dest.SettingsProfile),
+        SettingsEntry(Icons.Rounded.Description, "Prescription letterhead", "PHC format & templates", Dest.SettingsLetterhead),
+        SettingsEntry(Icons.Rounded.Backup, "Backup & Google Drive sync", "Local backups and Google Drive sync", Dest.SettingsBackup),
+        SettingsEntry(Icons.Rounded.Lock, "Privacy & security", "App lock and data safety", Dest.SettingsPrivacy),
+        SettingsEntry(Icons.Rounded.Build, "Tools", "Medicines, diagnoses, symptoms, scores", Dest.SettingsTools),
+        SettingsEntry(Icons.Rounded.Info, "About", "Version & data info", Dest.SettingsAbout),
+    )
+    val filtered = entries.filter {
+        q.isBlank() || it.title.lowercase(Locale.getDefault()).contains(q) || it.body.lowercase(Locale.getDefault()).contains(q)
+    }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { ScreenHeader("Settings", "Manage your EMR") }
+
+        // Profile / avatar card with Google Drive status
+        item {
+            PulseCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(64.dp)) {
+                        Box(contentAlignment = Alignment.Center) {
+                            val initial = settings.profile.doctorName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "D"
+                            Text(initial, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            settings.profile.doctorName.ifBlank { "Your name" },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                        val sub = listOf(settings.profile.designation, settings.profile.qualification).filter { it.isNotBlank() }.joinToString(" • ")
+                        Text(
+                            sub.ifBlank { "Tap profile to add details" },
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2
+                        )
+                    }
+                    IconButton(onClick = { onOpen(Dest.SettingsProfile) }) {
+                        Icon(Icons.Rounded.Edit, contentDescription = "Edit profile", tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.fillMaxWidth().clickable { onOpen(Dest.SettingsBackup) }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.CloudDone, null, tint = if (settings.driveEmail.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Google Drive", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                        Text(
+                            if (settings.driveEmail.isNotBlank()) "Connected as ${settings.driveEmail}" else "Not connected • tap to sign in",
+                            fontSize = 12.sp,
+                            color = if (settings.driveEmail.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+
         item {
             OutlinedTextField(
                 value = query,
@@ -95,20 +140,14 @@ fun SettingsHomeScreen(onOpen: (Dest) -> Unit) {
                 shape = RoundedCornerShape(14.dp)
             )
         }
-        if (groups.isEmpty()) {
+        if (filtered.isEmpty()) {
             item {
                 PulseCard { Text("No settings match \"$query\".", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp) }
             }
         } else {
-            groups.forEach { group ->
-                item { SectionHeader(group.title) }
-                item {
-                    PulseCard {
-                        group.entries.forEachIndexed { index, entry ->
-                            SettingsRow(entry.icon, entry.title, entry.body) { onOpen(entry.dest) }
-                            if (index != group.entries.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        }
-                    }
+            items(filtered) { entry ->
+                PulseCard {
+                    SettingsRow(entry.icon, entry.title, entry.body) { onOpen(entry.dest) }
                 }
             }
         }
@@ -117,7 +156,7 @@ fun SettingsHomeScreen(onOpen: (Dest) -> Unit) {
 
 @Composable
 private fun SettingsRow(icon: ImageVector, title: String, body: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(10.dp).size(20.dp))
         }
@@ -265,6 +304,7 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
     LaunchedEffect(settings.backupFolderUri) { vm.refreshBackupInfo() }
 
     val gso = remember {
@@ -329,11 +369,25 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
         }
     }
 
+    fun googleSignInErrorMessage(e: Throwable): String {
+        val api = e as? com.google.android.gms.common.api.ApiException
+        val code = api?.statusCode
+        val codeName = when (code) {
+            10 -> "DEVELOPER_ERROR (10): Google OAuth is not configured for this app. In Google Cloud Console add an Android OAuth 2.0 client for package com.pulse.emr with your signing SHA-1, enable the Drive API, and configure the OAuth consent screen."
+            12501 -> "SIGN_IN_CANCELLED (12501): You cancelled sign-in."
+            12500 -> "SIGN_IN_FAILED (12500): Google Play services sign-in failed. Update Google Play services and try again."
+            7 -> "NETWORK_ERROR (7): Network problem. Check internet and try again."
+            4 -> "SIGN_IN_REQUIRED (4): Sign-in required."
+            else -> if (code != null) "Error ${code}: ${e.message ?: "unknown"}" else (e.message ?: "unknown error")
+        }
+        return "Google sign-in failed: $codeName"
+    }
+
     val signInLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val task = com.google.android.gms.auth.api.signin.GoogleSignIn.getSignedInAccountFromIntent(res.data)
         runCatching { task.getResult(com.google.android.gms.common.api.ApiException::class.java) }
             .onSuccess { acct -> if (acct != null) fetchTokenAndSave(acct) else status = "Google sign-in cancelled." }
-            .onFailure { e -> status = "Google sign-in failed: ${e.message ?: "try again"}" }
+            .onFailure { e -> status = googleSignInErrorMessage(e) }
     }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
@@ -611,8 +665,93 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
         }
 
         status?.let { msg ->
-            item { PulseCard(color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)) { Text(msg, fontSize = 13.sp) } }
+            item {
+                PulseCard(color = if (msg.startsWith("Google sign-in failed")) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text(msg, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        IconButton(onClick = {
+                            val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("Pulse error", msg))
+                            status = "$msg\n(Copied)"
+                        }, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy", modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
         }
+
+        item {
+            PulseCard(color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)) {
+                Text("Delete all data", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+                Spacer(Modifier.height(6.dp))
+                Text("Deletes all patients, visits, prescriptions, medicines, symptoms, scores and app data from this device. Backups in your folder/Google Drive are NOT deleted.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = { showDeleteConfirm = true },
+                    enabled = !busy,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(Icons.Rounded.DeleteForever, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Delete all data")
+                }
+            }
+        }
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) showDeleteConfirm = false },
+            icon = { Icon(Icons.Rounded.Warning, null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text("Delete all app data?") },
+            text = {
+                Text("This will permanently delete all patients, visits, prescriptions and local app data from this device.\n\nBackups (local folder / Google Drive) will NOT be deleted.\n\nYou can create a backup first.")
+            },
+            confirmButton = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            busy = true
+                            status = "Creating backup before delete…"
+                            vm.backupNow { r ->
+                                if (r.ok) {
+                                    status = "Backup created. Now deleting data…"
+                                    vm.deleteAllData { d ->
+                                        busy = false
+                                        showDeleteConfirm = false
+                                        status = d.message
+                                    }
+                                } else {
+                                    busy = false
+                                    status = "Backup failed: ${r.message}. Data was NOT deleted."
+                                }
+                            }
+                        },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Backup first, then delete") }
+                    Button(
+                        onClick = {
+                            busy = true
+                            status = "Deleting all data…"
+                            vm.deleteAllData { d ->
+                                busy = false
+                                showDeleteConfirm = false
+                                status = d.message
+                            }
+                        },
+                        enabled = !busy,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Delete now") }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }, enabled = !busy) { Text("Cancel") }
+            }
+        )
     }
 }
 

@@ -230,7 +230,7 @@ fun PulseNav(vm: PulseViewModel, filledNav: Boolean = true, startDestination: De
                 val vid = e.arguments?.getLong("visitId") ?: 0L
                 PrescriptionScreen(vm, vid, onBack = { nav.popBackStack() })
             }
-            composable(Dest.Settings.route) { SettingsHomeScreen(onOpen = { nav.navigate(it.route) }) }
+            composable(Dest.Settings.route) { SettingsHomeScreen(vm = vm, onOpen = { nav.navigate(it.route) }) }
             composable(Dest.SettingsAppearance.route) { SettingsAppearanceScreen(vm, onBack = { nav.popBackStack() }) }
             composable(Dest.SettingsProfile.route) { SettingsProfileScreen(vm, onBack = { nav.popBackStack() }) }
             composable(Dest.SettingsLetterhead.route) { SettingsLetterheadScreen(vm, onBack = { nav.popBackStack() }) }

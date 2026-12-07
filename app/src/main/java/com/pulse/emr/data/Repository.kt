@@ -7,6 +7,9 @@ import java.util.Date
 import java.util.Locale
 
 class Repository(private val db: AppDatabase) {
+    suspend fun clearAllClinicalData() {
+        db.clearAllTables()
+    }
     val patients: Flow<List<Patient>> = db.patients().observeAll()
     fun searchPatients(q: String): Flow<List<Patient>> = if (q.isBlank()) db.patients().observeAll() else db.patients().search(q)
     fun patient(id: Long): Flow<Patient?> = db.patients().observe(id)
