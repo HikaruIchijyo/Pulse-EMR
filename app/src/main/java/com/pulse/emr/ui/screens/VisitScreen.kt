@@ -22,7 +22,9 @@ import androidx.compose.material3.Tab
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pulse.emr.data.MedicineTemplate
@@ -66,7 +68,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
     var visitId by remember { mutableStateOf(visitIdArg) }
     var patient by remember { mutableStateOf<Patient?>(null) }
 
-    var complaints by remember { mutableStateOf("") }
+    var complaints by remember { mutableStateOf(TextFieldValue("")) }
     var selectedTemplate by remember { mutableStateOf("None") }
     var historyValues by remember { mutableStateOf(mapOf<String,String>()) }
     var historyFree by remember { mutableStateOf("") }
@@ -109,7 +111,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
             val v = vm.getVisit(visitIdArg)
             if (v != null) {
                 visitId = v.id; patientIdFk = v.patientIdFk; visitDate = v.visitDate; visitNumber = v.visitNumber
-                complaints = v.presentingComplaints
+                complaints = TextFieldValue(v.presentingComplaints, TextRange(v.presentingComplaints.length))
                 selectedTemplate = detectTemplate(v.history)
                 val parsed = parseHistoryToBlocks(v.history)
                 historyValues = parsed.first
@@ -177,7 +179,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
         return Visit(
             id = visitId, patientIdFk = patientIdFk, visitNumber = visitNumber, visitDate = visitDate,
             bp = norm(bp, "120/80"), pulse = norm(pulse, "78/min"), temperature = norm(temp, "98.6 F"), rr = norm(rr, "16/min"), weight = norm(weight, "-"), spo2 = norm(spo2, "98%"),
-            presentingComplaints = complaints.trim(), history = composeHistory(), findings = composeExam(),
+            presentingComplaints = complaints.text.trim(), history = composeHistory(), findings = composeExam(),
             provisionalDiagnosis = diagnosis.trim(), investigations = investigations.trim(), treatmentPlan = treatment.trim(), advice = advice.trim(), clinicalScores = clinicalScores.trim(),
             followUpDate = fup, followUpStatus = status
         )
@@ -185,7 +187,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
 
     fun save(andPrescription: Boolean, stay: Boolean = false, after: ((Long) -> Unit)? = null) {
         if (patientIdFk == 0L) { showPatientPicker = true; return }
-        complaints.split("\n").map { it.trim().trim('-', '•') }.filter { it.isNotBlank() && it.length in 3..60 }
+        complaints.text.split("\n").map { it.trim().trim('-', '•') }.filter { it.isNotBlank() && it.length in 3..60 }
             .take(6).forEach { vm.saveSymptom(it, "General") }
         val v = buildVisit()
         vm.saveVisit(v) { newId ->
@@ -236,9 +238,21 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
 
         // HISTORY SECTION
         item { SectionHeader("History & complaints") }
-        item { Field("Presenting complaint", complaints, { complaints = it }, placeholder = "Chief complaint (default shown)") }
-        item { SymptomSuggestionRow(complaints, symptoms, onPick = { s ->
-            complaints = replaceCurrentToken(complaints, s.name)
+        item {
+            OutlinedTextField(
+                value = complaints,
+                onValueChange = { complaints = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Presenting complaint") },
+                placeholder = { Text("Chief complaint (default shown)") },
+                minLines = 1,
+                maxLines = 8,
+                shape = RoundedCornerShape(14.dp)
+            )
+        }
+        item { SymptomSuggestionRow(complaints.text, symptoms, onPick = { s ->
+            val replaced = replaceCurrentToken(complaints.text, s.name)
+            complaints = TextFieldValue(replaced, TextRange(replaced.length))
             vm.saveSymptom(s.name, s.category)
         }) }
         item {
@@ -531,7 +545,8 @@ private fun RxSectionCard(
 fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultForm: String = "Tab", medicines: List<MedicineTemplate> = emptyList(), onDismiss: () -> Unit, onSave: (RxItem) -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var form by remember { mutableStateOf(existing?.dosageForm ?: defaultForm) }
-    var name by remember { mutableStateOf(existing?.name ?: "") }
+    var nameValue by remember { mutableStateOf(TextFieldValue(existing?.name ?: "", TextRange((existing?.name ?: "").length))) }
+    val name = nameValue.text
     var strength by remember { mutableStateOf(existing?.strength ?: "") }
     var dose by remember { mutableStateOf(existing?.dose ?: "") }
     var route by remember { mutableStateOf(existing?.route ?: defaultRoute) }
@@ -569,7 +584,18 @@ fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultFo
                     }
                 }
             }
-            item { Field("Medicine name *", name, { name = it }, placeholder = if (isInjectionLike()) "e.g. Paracetamol" else "e.g. Amoxicillin") }
+            item {
+                OutlinedTextField(
+                    value = nameValue,
+                    onValueChange = { nameValue = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Medicine name *") },
+                    placeholder = { Text(if (isInjectionLike()) "e.g. Paracetamol" else "e.g. Amoxicillin") },
+                    minLines = 1,
+                    maxLines = 4,
+                    shape = RoundedCornerShape(14.dp)
+                )
+            }
             if (name.isNotBlank()) {
                 val q = currentToken(name).lowercase(Locale.getDefault())
                 val matches = medicines.filter {
@@ -587,7 +613,7 @@ fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultFo
                                 val sub = m.generic.ifBlank { listOf(m.defaultDose, m.defaultFrequency).filter { it.isNotBlank() }.joinToString(" · ") }
                                 SuggestionItem(label = label, supporting = sub) {
                                     form = m.dosageForm
-                                    name = m.name
+                                    nameValue = TextFieldValue(m.name, TextRange(m.name.length))
                                     strength = m.strength
                                     dose = m.defaultDose
                                     route = m.defaultRoute

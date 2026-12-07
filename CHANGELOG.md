@@ -6,6 +6,13 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-07
+
+### Fixed
+
+- **Suggestion cursor position** — after selecting an auto-suggestion (e.g. `fev` -> `Fever`), the text cursor/typing indicator now moves to the end of the replaced text.
+- **Bottom nav touch ripple removed** — removed the dark background touch/ripple animation from bottom navigation tabs and the center action button.
+
 ## [0.1.7] - 2026-12-07
 
 ### Fixed
