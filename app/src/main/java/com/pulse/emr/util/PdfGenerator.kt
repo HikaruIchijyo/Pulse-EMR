@@ -98,7 +98,8 @@ object PdfGenerator {
             c.drawText("QR", qrLeft + qrSize / 2, qrTop + 30f, tp(9f, muted, false, Paint.Align.CENTER))
         }
 
-        y += 28f
+        // Keep the QR fully above the divider line
+        y = qrTop + qrSize + 8f
         c.drawLine(M, y, W - M, y, Paint().apply { color = line; strokeWidth = 1f })
         y += 16f
 

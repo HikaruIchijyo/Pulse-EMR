@@ -275,10 +275,29 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
 
         item { SectionHeader("Clinical scores", "Add score") { showScorePicker = true } }
         item {
+            val scoreBlocks = clinicalScores.split("\n\n").map { it.trim() }.filter { it.isNotBlank() }
             PulseCard {
-                Text("Add scores from the bottom sheet. Result includes +ve/-ve and meaning.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(8.dp))
-                Field("Scores / criteria summary", clinicalScores, { clinicalScores = it }, lines = 4, placeholder = "e.g. Alvarado score = +ve (8/10). Positive means: high chance of appendicitis. Migratory = +ve, Anorexia = +ve, Tenderness RLQ = +ve")
+                Text("Tap “Add score”, tick the criteria present, and the result is added automatically.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (scoreBlocks.isEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("No scores added.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Spacer(Modifier.height(8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        scoreBlocks.forEachIndexed { idx, block ->
+                            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.Top) {
+                                    Text(block, fontSize = 12.sp, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
+                                    IconButton(onClick = {
+                                        clinicalScores = scoreBlocks.filterIndexed { i, _ -> i != idx }.joinToString("\n\n")
+                                    }, modifier = Modifier.size(32.dp)) {
+                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove score", tint = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -368,7 +387,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
     if (showScorePicker) {
         ScorePickerDialog(
             onDismiss = { showScorePicker = false },
-            onApply = { block -> clinicalScores = if (clinicalScores.isBlank()) block else clinicalScores.trimEnd() + "\n" + block; showScorePicker = false }
+            onApply = { block -> clinicalScores = if (clinicalScores.isBlank()) block else clinicalScores.trimEnd() + "\n\n" + block; showScorePicker = false }
         )
     }
 }
@@ -522,7 +541,7 @@ private fun ScorePickerDialog(onDismiss: () -> Unit, onApply: (String) -> Unit) 
         if (def == null) {
             LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { Text("Add clinical score", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
-                item { Text("Pick a score. Every criterion starts at No — set the ones present, then add the result to the prescription.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { Text("Pick a score, tick the criteria present, then tap “Copy result” to add it to this visit.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 items(ScoreDefs, key = { it.key }) { d ->
                     OutlinedCard(onClick = { selected = d }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                         Column(Modifier.padding(12.dp)) {

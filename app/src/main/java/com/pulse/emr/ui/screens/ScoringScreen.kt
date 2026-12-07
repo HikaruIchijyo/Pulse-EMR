@@ -61,7 +61,7 @@ fun ScoringScreen(onBack: () -> Unit) {
         item {
             PulseCard {
                 Text("How to use", fontWeight = FontWeight.SemiBold)
-                Text("Open a score, set each criterion to Yes or No, then copy the result. Format includes +ve/-ve and simple meaning.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Open a score, tick the criteria present, then copy the result. Format includes +ve/-ve and simple meaning.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 lastResult?.let { r ->
                     Spacer(Modifier.height(8.dp))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -102,39 +102,31 @@ private fun ExpandableScoreCard(title: String, subtitle: String, content: @Compo
 
 @Composable
 private fun ScoreRow(label: String, points: Int, checked: Boolean, onChange: (Boolean) -> Unit, hint: String = "") {
-    var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 2.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Checkbox(checked = checked, onCheckedChange = onChange)
+        Column(Modifier.weight(1f).padding(top = 10.dp)) {
             Text(label, fontSize = 14.sp)
             if (hint.isNotBlank()) Text(hint, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(
             (if (points >= 0) "+" else "") + "$points",
-            modifier = Modifier.padding(start = 8.dp),
+            modifier = Modifier.padding(top = 12.dp, start = 8.dp),
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.Medium
         )
-        Box(Modifier.padding(start = 8.dp)) {
-            OutlinedButton(
-                onClick = { menu = true },
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                shape = RoundedCornerShape(10.dp)
-            ) { Text(if (checked) "Yes" else "No", fontSize = 12.sp) }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("No") }, onClick = { onChange(false); menu = false })
-                DropdownMenuItem(text = { Text("Yes") }, onClick = { onChange(true); menu = false })
-            }
-        }
     }
 }
 
 @Composable
-private fun ResultBlock(result: ScoreResult, onCopy: () -> Unit) {
+fun ResultBlock(result: ScoreResult, actionLabel: String = "Copy result", onCopy: () -> Unit) {
     HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
     Text("Score: ${result.score} / ${result.max}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
     Text(result.interpretation, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     Text(result.detail, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 17.sp)
-    TextButton(onClick = onCopy, contentPadding = PaddingValues(0.dp)) { Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Copy for prescription") }
+    TextButton(onClick = onCopy, contentPadding = PaddingValues(0.dp)) { Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(actionLabel) }
 }
 
 @Composable
@@ -172,7 +164,7 @@ fun AlvaradoCard(onResult: (ScoreResult) -> Unit) {
     val result = ScoreResult("Alvarado (MANTRELS)", score, 10, interp, detail)
     val clipboard = LocalClipboardManager.current
     Column {
-        Text("Set each criterion to Yes or No.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Tick the criteria present; the score updates live.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
         ScoreRow("M — Migration of pain to right iliac fossa", 1, m, { m = it })
         ScoreRow("A — Anorexia / acetone in urine", 1, a, { a = it })
@@ -232,7 +224,7 @@ fun RansonCard(onResult: (ScoreResult) -> Unit) {
     val result = ScoreResult("Ranson Criteria", score, 11, interp, detail)
     val clipboard = LocalClipboardManager.current
     Column {
-        Text("Set each criterion to Yes or No.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Tick the criteria present; the score updates live.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
         Text("At admission", fontWeight = FontWeight.Medium, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
         ScoreRow("Age > 55 years", 1, age, { age = it })
@@ -281,7 +273,7 @@ fun CentorCard(onResult: (ScoreResult) -> Unit) {
     val result = ScoreResult("Centor/McIsaac", mcIsaac, 5, interp, detail)
     val clipboard = LocalClipboardManager.current
     Column {
-        Text("Set each criterion to Yes or No.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Tick the criteria present; the score updates live.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
         ScoreRow("Fever or history of fever (>38°C)", 1, fever, { fever = it })
         ScoreRow("Tonsillar exudates or swelling", 1, exudate, { exudate = it })
@@ -325,7 +317,7 @@ fun Curb65Card(onResult: (ScoreResult) -> Unit) {
     val result = ScoreResult("CURB-65", score, 5, interp, detail)
     val clipboard = LocalClipboardManager.current
     Column {
-        Text("Set each criterion to Yes or No.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Tick the criteria present; the score updates live.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
         ScoreRow("Confusion (new)", 1, confusion, { confusion = it })
         ScoreRow("Urea > 19 mg/dL (BUN > 7 mmol/L)", 1, urea, { urea = it })
@@ -373,7 +365,7 @@ fun WellsDvtCard(onResult: (ScoreResult) -> Unit) {
     val result = ScoreResult("Wells DVT", score, 8, interp, detail)
     val clipboard = LocalClipboardManager.current
     Column {
-        Text("Set each criterion to Yes or No.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Tick the criteria present; the score updates live.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
         ScoreRow("Active cancer", 1, cancer, { cancer = it })
         ScoreRow("Leg paralysis / recent plaster", 1, paralysis, { paralysis = it })
