@@ -101,10 +101,27 @@ class Repository(private val db: AppDatabase) {
     }
     suspend fun deleteCustomScore(s: CustomScore) = db.customScores().delete(s)
 
-    /** Only seeds when the table is empty, so user edits and deletions persist. */
+    /**
+     * Seeds starter libraries. On a fresh/empty database inserts everything.
+     * On existing databases adds only missing starter entries (matched by name/key)
+     * so new bundled medicines/symptoms appear after app updates without
+     * overwriting or duplicating user-customized entries.
+     */
     suspend fun seedStarterData() {
-        if (db.medicines().count() == 0) db.medicines().insertAll(SeedData.medicines)
-        if (db.symptoms().count() == 0) db.symptoms().insertAll(SeedData.symptoms)
+        if (db.medicines().count() == 0) {
+            db.medicines().insertAll(SeedData.medicines)
+        } else {
+            val existing = db.medicines().all().map { it.name.trim().lowercase() }.toHashSet()
+            SeedData.medicines.filter { it.name.trim().lowercase() !in existing }
+                .forEach { db.medicines().insert(it) }
+        }
+        if (db.symptoms().count() == 0) {
+            db.symptoms().insertAll(SeedData.symptoms)
+        } else {
+            val existing = db.symptoms().all().map { it.name.trim().lowercase() }.toHashSet()
+            SeedData.symptoms.filter { it.name.trim().lowercase() !in existing }
+                .forEach { db.symptoms().insert(it) }
+        }
     }
 
     suspend fun nextPatientId(): String {

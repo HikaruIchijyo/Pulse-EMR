@@ -6,6 +6,28 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-07
+
+### Added
+
+- **Major Pakistan drug library expansion** — medicines list expanded to 300+
+  common Pakistani brands (Panadol, Azomax, Augmentin, Flagyl, Cefspan, Risek,
+  Glucophage, Norvasc, etc.) with generic/formula names, covering analgesics,
+  antibiotics (penicillins, cephalosporins, macrolides, quinolones, anti-TB,
+  antiprotozoals, antifungals, antivirals), GI, cardiac, diabetes, respiratory,
+  steroids, allergy, neuro/psych, vitamins, endocrine/urology, topical and
+  emergency/IV fluids.
+- **Major symptoms expansion** — symptoms library expanded (120+) across
+  general, respiratory/ENT, cardiovascular, GI, genitourinary, neurological,
+  musculoskeletal, skin, endocrine, eyes, psychological and haematological
+  categories.
+
+### Changed
+
+- **Starter library backfill** — on app update, missing bundled medicines and
+  symptoms are added automatically without overwriting or duplicating entries
+  you already edited or deleted.
+
 ## [0.1.4] - 2026-12-07
 
 ### Added
