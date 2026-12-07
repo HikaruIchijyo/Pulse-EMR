@@ -129,9 +129,8 @@ fun PulseNav(vm: PulseViewModel, filledNav: Boolean = true) {
         else -> Dest.Home
     }
 
-    // Bottom nav only on the four primary tabs. Secondary screens (patient, visit,
-    // prescription, scoring and settings subpages) are full-screen.
-    val showBar = currentDest in listOf(Dest.Home, Dest.Patients, Dest.Schedule, Dest.Settings)
+    // Bottom nav only on the primary tabs. Settings and secondary screens are full-screen.
+    val showBar = currentDest in listOf(Dest.Home, Dest.Patients, Dest.Schedule)
 
     var activeSheet by remember { mutableStateOf<String?>(null) } // null | "chooser" | "existing" | "newPatient"
     fun closeAllSheets() { activeSheet = null }
@@ -191,7 +190,7 @@ fun PulseNav(vm: PulseViewModel, filledNav: Boolean = true) {
             composable(Dest.SettingsLetterhead.route) { SettingsLetterheadScreen(vm, onBack = { nav.popBackStack() }) }
             composable(Dest.SettingsBackup.route) { SettingsBackupScreen(vm, onBack = { nav.popBackStack() }) }
             composable(Dest.SettingsPrivacy.route) { SettingsPrivacyScreen(vm, onBack = { nav.popBackStack() }) }
-            composable(Dest.SettingsScores.route) { SettingsScoresScreen(vm, onBack = { nav.popBackStack() }) }
+            composable(Dest.SettingsScores.route) { SettingsScoresScreen(vm, onBack = { nav.popBackStack() }, onAddCustom = { nav.navigate(Dest.SettingsCustomScores.route) }) }
             composable(Dest.SettingsCustomScores.route) { SettingsCustomScoresScreen(vm, onBack = { nav.popBackStack() }) }
             composable(Dest.SettingsMedicines.route) { SettingsMedicinesScreen(vm, onBack = { nav.popBackStack() }) }
             composable(Dest.SettingsSymptoms.route) { SettingsSymptomsScreen(vm, onBack = { nav.popBackStack() }) }

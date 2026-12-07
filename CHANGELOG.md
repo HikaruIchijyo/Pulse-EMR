@@ -6,6 +6,18 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-07
+
+### Changed
+
+- **Settings is full-screen** — bottom navigation bar no longer shows on the Settings screen.
+- **Settings reorganized with Tools** — added a Tools category containing Medicines, Symptoms, and Clinical scores.
+- **Custom score flow** — Clinical scores screen now has an “Add custom score” button that opens the paste screen; the paste screen includes copyable AI prompt and example JSON structure.
+
+### Fixed
+
+- **Universal suggestion replacement** — typing a token (e.g. `fev`) shows matching suggestions; tapping a suggestion replaces that typed token with the selected value (instead of appending a new word) and closes the suggestion automatically. Applied to symptom and medicine name suggestions.
+
 ## [0.1.5] - 2026-12-07
 
 ### Added

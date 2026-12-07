@@ -238,7 +238,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
         item { SectionHeader("History & complaints") }
         item { Field("Presenting complaint", complaints, { complaints = it }, placeholder = "Chief complaint (default shown)") }
         item { SymptomSuggestionRow(complaints, symptoms, onPick = { s ->
-            complaints = if (complaints.isBlank()) s.name else complaints.trimEnd() + ", " + s.name
+            complaints = replaceCurrentToken(complaints, s.name)
             vm.saveSymptom(s.name, s.category)
         }) }
         item {
@@ -571,13 +571,14 @@ fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultFo
             }
             item { Field("Medicine name *", name, { name = it }, placeholder = if (isInjectionLike()) "e.g. Paracetamol" else "e.g. Amoxicillin") }
             if (name.isNotBlank()) {
-                val q = name.trim().lowercase(Locale.getDefault())
+                val q = currentToken(name).lowercase(Locale.getDefault())
                 val matches = medicines.filter {
-                    it.name.lowercase(Locale.getDefault()).contains(q) ||
-                        (it.generic.isNotBlank() && it.generic.lowercase(Locale.getDefault()).contains(q))
+                    val n = it.name.lowercase(Locale.getDefault())
+                    val g = it.generic.lowercase(Locale.getDefault())
+                    n.contains(q) || (g.isNotBlank() && g.contains(q)) || q.contains(n)
                 }.take(6)
-                val exact = matches.size == 1 && matches.first().name.equals(name.trim(), true)
-                if (matches.isNotEmpty() && !exact) {
+                val exact = matches.any { it.name.equals(name.trim(), true) }
+                if (q.length >= 2 && matches.isNotEmpty() && !exact) {
                     item {
                         SuggestionMenuCard(
                             title = "Suggestions",
@@ -640,15 +641,25 @@ private fun SuggestionMenuCard(title: String, items: List<SuggestionItem>) {
     }
 }
 
+private fun currentToken(text: String): String {
+    val idx = text.lastIndexOfAny(charArrayOf(',', '\n', ';'))
+    return (if (idx >= 0) text.substring(idx + 1) else text).trim()
+}
+
+private fun replaceCurrentToken(text: String, replacement: String): String {
+    val idx = text.lastIndexOfAny(charArrayOf(',', '\n', ';'))
+    return if (idx >= 0) text.substring(0, idx + 1) + " " + replacement else replacement
+}
+
 @Composable
 private fun SymptomSuggestionRow(query: String, symptoms: List<SymptomTemplate>, onPick: (SymptomTemplate) -> Unit) {
-    val q = query.trim().lowercase(Locale.getDefault())
+    val q = currentToken(query).lowercase(Locale.getDefault())
     if (q.length < 2) return
     val matches = symptoms.filter {
         val n = it.name.lowercase(Locale.getDefault())
-        n.contains(q) || q.contains(n)
+        n.startsWith(q) || n.contains(q) || q.contains(n)
     }.take(6)
-    val exact = matches.size == 1 && matches.first().name.equals(q, true)
+    val exact = matches.any { it.name.equals(q, true) }
     if (matches.isEmpty() || exact) return
     SuggestionMenuCard(
         title = "Suggestions",

@@ -43,40 +43,39 @@ import java.util.Locale
 
 private data class SettingsEntry(val icon: ImageVector, val title: String, val body: String, val dest: Dest)
 
-private val SETTINGS_GROUPS: List<List<SettingsEntry>> = listOf(
-    listOf(
+private data class SettingsGroup(val title: String, val entries: List<SettingsEntry>)
+
+private val SETTINGS_GROUPS: List<SettingsGroup> = listOf(
+    SettingsGroup("Profile", listOf(
         SettingsEntry(Icons.Rounded.Badge, "Doctor & clinic profile", "Name, PMDC, clinic details", Dest.SettingsProfile),
         SettingsEntry(Icons.Rounded.Description, "Prescription letterhead", "PHC format & templates", Dest.SettingsLetterhead)
-    ),
-    listOf(
+    )),
+    SettingsGroup("Data & security", listOf(
         SettingsEntry(Icons.Rounded.Backup, "Backup & restore", "Encrypted local backups", Dest.SettingsBackup),
         SettingsEntry(Icons.Rounded.Lock, "Privacy & security", "App lock and data safety", Dest.SettingsPrivacy),
         SettingsEntry(Icons.Rounded.Palette, "Appearance", "Theme, AMOLED & accent color", Dest.SettingsAppearance)
-    ),
-    listOf(
-        SettingsEntry(Icons.Rounded.Calculate, "Clinical scores", "Choose which scores appear in visits", Dest.SettingsScores)
-    ),
-    listOf(
+    )),
+    SettingsGroup("Tools", listOf(
         SettingsEntry(Icons.Rounded.Medication, "Medicines", "Brand + formula starter list", Dest.SettingsMedicines),
         SettingsEntry(Icons.Rounded.Sick, "Symptoms", "Categorised symptom list", Dest.SettingsSymptoms),
-        SettingsEntry(Icons.Rounded.DataObject, "Custom scores", "Paste AI-generated JSON", Dest.SettingsCustomScores)
-    ),
-    listOf(
+        SettingsEntry(Icons.Rounded.Calculate, "Clinical scores", "Enable scores and add custom ones", Dest.SettingsScores)
+    )),
+    SettingsGroup("About", listOf(
         SettingsEntry(Icons.Rounded.Info, "About", "Version & data info", Dest.SettingsAbout)
-    )
+    ))
 )
 
 @Composable
 fun SettingsHomeScreen(onOpen: (Dest) -> Unit) {
     var query by remember { mutableStateOf("") }
     val q = query.trim().lowercase(Locale.getDefault())
-    val groups = SETTINGS_GROUPS.map { entries ->
-        entries.filter {
-            q.isBlank() || it.title.lowercase(Locale.getDefault()).contains(q) || it.body.lowercase(Locale.getDefault()).contains(q)
-        }
-    }.filter { it.isNotEmpty() }
+    val groups = SETTINGS_GROUPS.map { g ->
+        g.copy(entries = g.entries.filter {
+            q.isBlank() || it.title.lowercase(Locale.getDefault()).contains(q) || it.body.lowercase(Locale.getDefault()).contains(q) || g.title.lowercase(Locale.getDefault()).contains(q)
+        })
+    }.filter { it.entries.isNotEmpty() }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { ScreenHeader("Settings", "Manage your EMR") }
         item {
             OutlinedTextField(
@@ -99,12 +98,13 @@ fun SettingsHomeScreen(onOpen: (Dest) -> Unit) {
                 PulseCard { Text("No settings match \"$query\".", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp) }
             }
         } else {
-            groups.forEach { entries ->
+            groups.forEach { group ->
+                item { SectionHeader(group.title) }
                 item {
                     PulseCard {
-                        entries.forEachIndexed { index, entry ->
+                        group.entries.forEachIndexed { index, entry ->
                             SettingsRow(entry.icon, entry.title, entry.body) { onOpen(entry.dest) }
-                            if (index != entries.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            if (index != group.entries.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }
                 }
@@ -471,13 +471,38 @@ fun SettingsPrivacyScreen(vm: PulseViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-fun SettingsScoresScreen(vm: PulseViewModel, onBack: () -> Unit) {
+fun SettingsScoresScreen(vm: PulseViewModel, onBack: () -> Unit, onAddCustom: () -> Unit = {}) {
     val settings by vm.settingsState.collectAsState()
+    val customScores by vm.customScores.collectAsState()
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { ScreenHeader("Clinical scores", "Choose scores for visits", onBack = onBack) }
         item {
+            Button(onClick = onAddCustom, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
+                Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text("Add custom score")
+            }
+        }
+        if (customScores.isNotEmpty()) {
+            item { SectionHeader("Custom scores") }
+            item {
+                PulseCard {
+                    customScores.forEachIndexed { index, score ->
+                        val key = "custom:${score.key}"
+                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(score.title, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                                Text(score.subtitle.ifBlank { "${parseCriteria(score.criteriaJson).size} criteria" }, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(checked = key !in settings.disabledScores, onCheckedChange = { vm.setScoreEnabled(key, it) })
+                        }
+                        if (index != customScores.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                }
+            }
+        }
+        item { SectionHeader("Built-in scores") }
+        item {
             PulseCard {
-                Text("Turn scores on or off. Enabled scores appear in the “Add score” list inside a visit; disabled ones stay hidden. All are on by default.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Turn scores on or off. Enabled scores appear in the “Add score” list inside a visit.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
@@ -711,79 +736,98 @@ private const val SAMPLE_SCORE_JSON = """{
   ]
 }"""
 
+private const val SCORE_AI_PROMPT = """Create a clinical score for Pulse EMR as JSON only (no markdown). Use this structure:
+{"key":"short_snake_case_id","title":"Score name","subtitle":"Short use hint","criteria":[{"label":"Criterion text","points":1}],"bands":[{"min":0,"max":1,"label":"Low risk"}]}
+Rules: key required; criteria required (label + integer points, can be negative); bands optional; return JSON only."""
+
 @Composable
 fun SettingsCustomScoresScreen(vm: PulseViewModel, onBack: () -> Unit) {
     val scores by vm.customScores.collectAsState()
+    val ctx = LocalContext.current
     var json by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var ok by remember { mutableStateOf(true) }
     var showSample by remember { mutableStateOf(false) }
 
+    fun copyText(label: String, text: String) {
+        val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
+        ok = true
+        message = "$label copied."
+    }
+
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { ScreenHeader("Custom scores", "${scores.size} imported", onBack = onBack) }
+        item { ScreenHeader("Add custom score", "${scores.size} imported", onBack = onBack) }
         item {
             PulseCard {
-                Text("Paste JSON", fontWeight = FontWeight.SemiBold)
+                Text("Paste JSON from AI", fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(4.dp))
-                Text("Generate it with any AI and paste below. Only the criteria lines are printed; bands are for your own reference inside Pulse.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Ask any AI to generate a score in this format, then paste it here. Only criteria lines are printed on prescription/PDF.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { copyText("Prompt", SCORE_AI_PROMPT) }, modifier = Modifier.weight(1f)) { Text("Copy AI prompt") }
+                    OutlinedButton(onClick = { copyText("Example JSON", SAMPLE_SCORE_JSON) }, modifier = Modifier.weight(1f)) { Text("Copy example") }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = { showSample = !showSample }) { Text(if (showSample) "Hide example structure" else "Show example structure") }
+                if (showSample) {
+                    Spacer(Modifier.height(8.dp))
+                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                        Text(SAMPLE_SCORE_JSON, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(10.dp))
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = json,
                     onValueChange = { json = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Score JSON") },
-                    placeholder = { Text(SAMPLE_SCORE_JSON) },
-                    minLines = 6,
-                    maxLines = 14,
+                    label = { Text("Paste score JSON") },
+                    placeholder = { Text("{ \"key\": \"my_score\", ... }") },
+                    minLines = 8,
+                    maxLines = 16,
                     shape = RoundedCornerShape(14.dp)
                 )
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = {
-                            val parsed = parseCustomScoreJson(json)
-                            if (parsed == null) {
-                                ok = false
-                                message = "That JSON is not usable. It needs a key and at least one criterion with a label."
-                            } else {
-                                vm.saveCustomScore(parsed) { saved ->
-                                    ok = saved
-                                    message = if (saved) "Saved \"${parsed.title}\"." else "Could not save this score."
-                                    if (saved) json = ""
-                                }
+                Button(
+                    onClick = {
+                        val parsed = parseCustomScoreJson(json)
+                        if (parsed == null) {
+                            ok = false
+                            message = "That JSON is not usable. It needs a key and at least one criterion with a label."
+                        } else {
+                            vm.saveCustomScore(parsed) { saved ->
+                                ok = saved
+                                message = if (saved) "Saved \"${parsed.title}\". You can enable it in Clinical scores." else "Could not save this score."
+                                if (saved) json = ""
                             }
-                        },
-                        enabled = json.isNotBlank(),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Import") }
-                    OutlinedButton(onClick = { showSample = !showSample }) { Text(if (showSample) "Hide example" else "Example") }
-                }
-                if (showSample) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(SAMPLE_SCORE_JSON, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                        }
+                    },
+                    enabled = json.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) { Text("Import score") }
                 message?.let {
                     Spacer(Modifier.height(8.dp))
                     Text(it, fontSize = 12.sp, color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                 }
             }
         }
-        items(scores, key = { it.id }) { s ->
-            PulseCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(s.title, fontWeight = FontWeight.Medium, maxLines = 1)
-                        if (s.subtitle.isNotBlank()) Text(s.subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        Text("${parseCriteria(s.criteriaJson).size} criteria · key: ${s.key}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                    }
-                    IconButton(onClick = { vm.deleteCustomScore(s) }) {
-                        Icon(Icons.Rounded.DeleteOutline, "Delete", tint = MaterialTheme.colorScheme.error)
+        if (scores.isNotEmpty()) {
+            item { SectionHeader("Imported scores") }
+            items(scores, key = { it.id }) { s ->
+                PulseCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(s.title, fontWeight = FontWeight.Medium, maxLines = 1)
+                            if (s.subtitle.isNotBlank()) Text(s.subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            Text("${parseCriteria(s.criteriaJson).size} criteria · key: ${s.key}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                        IconButton(onClick = { vm.deleteCustomScore(s) }) {
+                            Icon(Icons.Rounded.DeleteOutline, "Delete", tint = MaterialTheme.colorScheme.error)
+                        }
                     }
                 }
             }
-        }
-        if (scores.isEmpty()) {
-            item { PulseCard { Text("No custom scores yet. Paste one above.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
         }
     }
 }
@@ -795,7 +839,7 @@ fun SettingsAboutScreen(onBack: () -> Unit) {
         item {
             PulseCard {
                 Text("Pulse EMR", fontWeight = FontWeight.SemiBold)
-                Text("Version 0.1.4 · Offline-first electronic medical record", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Version 0.1.6 · Offline-first electronic medical record", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(10.dp))
                 Text("• Data stored locally on this device (Room DB)\n• No data leaves device unless Google Drive sync is enabled\n• PHC-recommended prescription letterhead\n• Built with Kotlin + Jetpack Compose", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 18.sp)
             }
