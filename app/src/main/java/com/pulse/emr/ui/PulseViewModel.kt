@@ -158,8 +158,14 @@ class PulseViewModel(
     }
 
     fun syncWithFolder(onDone: (BackupManager.Result) -> Unit) = viewModelScope.launch {
-        val uri = settings.backupFolderUri() ?: run {
+        val s = settings.settings.first()
+        if (s.backupFolderUri.isBlank()) {
             onDone(BackupManager.Result(false, "Choose a backup folder first (you can pick Google Drive)."))
+            return@launch
+        }
+        val uri = runCatching { Uri.parse(s.backupFolderUri) }.getOrNull()
+        if (uri == null) {
+            onDone(BackupManager.Result(false, "Backup folder is invalid. Pick it again."))
             return@launch
         }
         onDone(BackupManager.syncWithFolder(appContext, uri, settings, repo))
