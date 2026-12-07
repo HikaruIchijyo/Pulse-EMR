@@ -109,6 +109,18 @@ data class SymptomTemplate(
     val createdAt: Long = System.currentTimeMillis()
 )
 
+@Entity(
+    tableName = "diagnosis_templates",
+    indices = [Index(value = ["name"], unique = true)]
+)
+data class DiagnosisTemplate(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val category: String = "General",
+    val builtIn: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
 /**
  * A score defined by pasted AI-generated JSON. [criteriaJson] is a JSON array of
  * {"label","points"} and [bandsJson] an optional array of {"min","max","label"}.

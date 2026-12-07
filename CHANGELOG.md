@@ -6,6 +6,19 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-07
+
+### Added
+
+- **Probable diagnosis suggestions** — typing in Provisional diagnosis now shows matching suggestions from a bundled diagnosis library; selecting a suggestion replaces the current typed token, auto-closes, and moves the cursor to the end (same behavior as symptom suggestions).
+- **Diagnosis library** — added a large starter diagnosis list (common outpatient/inpatient conditions across systems) that auto-seeds and backfills on update without overwriting user entries.
+- **Diagnosis data screen** — added a Diagnoses screen to search, add, and remove diagnosis entries.
+
+### Changed
+
+- **Tools screen organization** — Settings > Tools now opens a dedicated Tools screen containing Medicines, Diagnoses, Symptoms, and Clinical scores (instead of cluttering the main Settings list).
+- **Backup merge includes diagnoses** — merge restores diagnosis templates from backup files when present.
+
 ## [0.1.8] - 2026-12-07
 
 ### Fixed

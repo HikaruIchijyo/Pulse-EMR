@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pulse.emr.data.DiagnosisTemplate
 import com.pulse.emr.data.MedicineTemplate
 import com.pulse.emr.data.Patient
 import com.pulse.emr.data.RxItem
@@ -79,7 +80,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
     var addRxType by remember { mutableStateOf<String?>(null) }
     var editRx by remember { mutableStateOf<RxItem?>(null) }
     var pendingRxType by remember { mutableStateOf<String?>(null) }
-    var diagnosis by remember { mutableStateOf("") }
+    var diagnosis by remember { mutableStateOf(TextFieldValue("")) }
     var investigations by remember { mutableStateOf("") }
     var treatment by remember { mutableStateOf("") }
     var advice by remember { mutableStateOf("") }
@@ -100,6 +101,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
     val settings by vm.settingsState.collectAsState()
     val medicines by vm.medicines.collectAsState()
     val symptoms by vm.symptoms.collectAsState()
+    val diagnoses by vm.diagnoses.collectAsState()
     val customScores by vm.customScores.collectAsState()
     var showInvestigations by remember { mutableStateOf(false) }
     var showPatientPicker by remember { mutableStateOf(false) }
@@ -118,7 +120,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
                 historyFree = parsed.second
                 examValues = parseExamToBlocks(v.findings)
                 shownExam = (DEFAULT_EXAM + examValues.keys).toSet()
-                diagnosis = v.provisionalDiagnosis; investigations = v.investigations
+                diagnosis = TextFieldValue(v.provisionalDiagnosis, TextRange(v.provisionalDiagnosis.length)); investigations = v.investigations
                 treatment = v.treatmentPlan; advice = v.advice; clinicalScores = v.clinicalScores
                 bp = v.bp; pulse = v.pulse; temp = v.temperature; rr = v.rr; weight = v.weight; spo2 = v.spo2
                 followUp = v.followUpDate?.let { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(it)) } ?: ""
@@ -180,7 +182,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
             id = visitId, patientIdFk = patientIdFk, visitNumber = visitNumber, visitDate = visitDate,
             bp = norm(bp, "120/80"), pulse = norm(pulse, "78/min"), temperature = norm(temp, "98.6 F"), rr = norm(rr, "16/min"), weight = norm(weight, "-"), spo2 = norm(spo2, "98%"),
             presentingComplaints = complaints.text.trim(), history = composeHistory(), findings = composeExam(),
-            provisionalDiagnosis = diagnosis.trim(), investigations = investigations.trim(), treatmentPlan = treatment.trim(), advice = advice.trim(), clinicalScores = clinicalScores.trim(),
+            provisionalDiagnosis = diagnosis.text.trim(), investigations = investigations.trim(), treatmentPlan = treatment.trim(), advice = advice.trim(), clinicalScores = clinicalScores.trim(),
             followUpDate = fup, followUpStatus = status
         )
     }
@@ -300,7 +302,22 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
                 }
             }
         }
-        item { Field("Provisional diagnosis", diagnosis, { diagnosis = it }) }
+        item {
+            OutlinedTextField(
+                value = diagnosis,
+                onValueChange = { diagnosis = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Provisional diagnosis") },
+                minLines = 1,
+                maxLines = 6,
+                shape = RoundedCornerShape(14.dp)
+            )
+        }
+        item { DiagnosisSuggestionRow(diagnosis.text, diagnoses, onPick = { d ->
+            val replaced = replaceCurrentToken(diagnosis.text, d.name)
+            diagnosis = TextFieldValue(replaced, TextRange(replaced.length))
+            vm.saveDiagnosis(d.name, d.category)
+        }) }
 
         item {
             PulseCard {
@@ -695,6 +712,22 @@ private fun SymptomSuggestionRow(query: String, symptoms: List<SymptomTemplate>,
     SuggestionMenuCard(
         title = "Suggestions",
         items = matches.map { s -> SuggestionItem(s.name, s.category) { onPick(s) } }
+    )
+}
+
+@Composable
+private fun DiagnosisSuggestionRow(query: String, diagnoses: List<DiagnosisTemplate>, onPick: (DiagnosisTemplate) -> Unit) {
+    val q = currentToken(query).lowercase(Locale.getDefault())
+    if (q.length < 2) return
+    val matches = diagnoses.filter {
+        val n = it.name.lowercase(Locale.getDefault())
+        n.startsWith(q) || n.contains(q) || q.contains(n)
+    }.distinctBy { it.name.lowercase(Locale.getDefault()) }.take(5)
+    val exact = matches.any { it.name.equals(q, true) }
+    if (matches.isEmpty() || exact) return
+    SuggestionMenuCard(
+        title = "Suggestions",
+        items = matches.map { d -> SuggestionItem(d.name, d.category) { onPick(d) } }
     )
 }
 

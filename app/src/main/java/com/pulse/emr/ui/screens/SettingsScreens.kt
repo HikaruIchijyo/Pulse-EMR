@@ -30,6 +30,7 @@ import com.pulse.emr.data.BackupFrequency
 import com.pulse.emr.data.CustomScore
 import com.pulse.emr.data.DoctorProfile
 import com.pulse.emr.data.Letterhead
+import com.pulse.emr.data.DiagnosisTemplate
 import com.pulse.emr.data.MedicineTemplate
 import com.pulse.emr.data.SymptomTemplate
 import com.pulse.emr.data.ThemeMode
@@ -56,9 +57,7 @@ private val SETTINGS_GROUPS: List<SettingsGroup> = listOf(
         SettingsEntry(Icons.Rounded.Palette, "Appearance", "Theme, AMOLED & accent color", Dest.SettingsAppearance)
     )),
     SettingsGroup("Tools", listOf(
-        SettingsEntry(Icons.Rounded.Medication, "Medicines", "Brand + formula starter list", Dest.SettingsMedicines),
-        SettingsEntry(Icons.Rounded.Sick, "Symptoms", "Categorised symptom list", Dest.SettingsSymptoms),
-        SettingsEntry(Icons.Rounded.Calculate, "Clinical scores", "Enable scores and add custom ones", Dest.SettingsScores)
+        SettingsEntry(Icons.Rounded.Build, "Tools", "Medicines, diagnoses, symptoms, scores", Dest.SettingsTools)
     )),
     SettingsGroup("About", listOf(
         SettingsEntry(Icons.Rounded.Info, "About", "Version & data info", Dest.SettingsAbout)
@@ -519,6 +518,93 @@ fun SettingsScoresScreen(vm: PulseViewModel, onBack: () -> Unit, onAddCustom: ()
                         )
                     }
                     if (index != ScoreDefs.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsToolsScreen(onBack: () -> Unit, onOpen: (Dest) -> Unit) {
+    val entries = listOf(
+        SettingsEntry(Icons.Rounded.Medication, "Medicines", "Brand + formula starter list", Dest.SettingsMedicines),
+        SettingsEntry(Icons.Rounded.MedicalServices, "Diagnoses", "Diagnosis library and quick suggestions", Dest.SettingsDiagnoses),
+        SettingsEntry(Icons.Rounded.Sick, "Symptoms", "Categorised symptom list", Dest.SettingsSymptoms),
+        SettingsEntry(Icons.Rounded.Calculate, "Clinical scores", "Enable scores and add custom ones", Dest.SettingsScores)
+    )
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { ScreenHeader("Tools", "Clinical libraries & calculators", onBack = onBack) }
+        item {
+            PulseCard {
+                entries.forEachIndexed { index, entry ->
+                    SettingsRow(entry.icon, entry.title, entry.body) { onOpen(entry.dest) }
+                    if (index != entries.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsDiagnosesScreen(vm: PulseViewModel, onBack: () -> Unit) {
+    val diagnoses by vm.diagnoses.collectAsState()
+    var query by remember { mutableStateOf("") }
+    var newName by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("General") }
+    val categories = remember(diagnoses) { listOf("General") + diagnoses.map { it.category }.filter { it != "General" }.distinct().sorted() }
+    val q = query.trim().lowercase(Locale.getDefault())
+    val filtered = diagnoses.filter { q.isBlank() || it.name.lowercase(Locale.getDefault()).contains(q) || it.category.lowercase(Locale.getDefault()).contains(q) }
+    val grouped = filtered.groupBy { it.category }.toSortedMap()
+
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { ScreenHeader("Diagnoses", "${diagnoses.size} in library", onBack = onBack) }
+        item {
+            PulseCard {
+                Text("Add a diagnosis", fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Field("Diagnosis", newName, { newName = it }, Modifier.weight(1f))
+                    Button(
+                        onClick = {
+                            if (newName.isNotBlank()) { vm.saveDiagnosis(newName, category); newName = "" }
+                        },
+                        enabled = newName.isNotBlank(),
+                        modifier = Modifier.padding(top = 6.dp)
+                    ) { Text("Add") }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    categories.forEach { c ->
+                        FilterChip(selected = category == c, onClick = { category = c }, label = { Text(c) })
+                    }
+                }
+            }
+        }
+        item {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Search diagnoses") },
+                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, null) } },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp)
+            )
+        }
+        if (grouped.isEmpty()) {
+            item { PulseCard { Text("No diagnoses match \"$query\".", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+        }
+        grouped.forEach { (cat, list) ->
+            item { SectionHeader(cat) }
+            items(list, key = { it.id }) { d ->
+                PulseCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(d.name, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                        IconButton(onClick = { vm.deleteDiagnosis(d) }) {
+                            Icon(Icons.Rounded.DeleteOutline, "Delete", tint = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 }
             }
         }

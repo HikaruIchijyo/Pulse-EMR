@@ -13,9 +13,10 @@ import androidx.room.RoomDatabase
         RxItem::class,
         MedicineTemplate::class,
         SymptomTemplate::class,
+        DiagnosisTemplate::class,
         CustomScore::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -25,6 +26,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun rx(): RxDao
     abstract fun medicines(): MedicineDao
     abstract fun symptoms(): SymptomDao
+    abstract fun diagnoses(): DiagnosisDao
     abstract fun customScores(): CustomScoreDao
 
     companion object {
@@ -62,9 +64,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS diagnosis_templates (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "name TEXT NOT NULL, " +
+                        "category TEXT NOT NULL DEFAULT 'General', " +
+                        "builtIn INTEGER NOT NULL DEFAULT 0, " +
+                        "createdAt INTEGER NOT NULL DEFAULT 0)"
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_diagnosis_templates_name ON diagnosis_templates(name)")
+            }
+        }
+
         fun get(context: Context): AppDatabase = INSTANCE ?: synchronized(this) {
             INSTANCE ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "pulse.db")
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .fallbackToDestructiveMigration()
                 .build().also { INSTANCE = it }
         }

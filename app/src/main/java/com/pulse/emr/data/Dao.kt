@@ -137,6 +137,29 @@ interface SymptomDao {
 }
 
 @Dao
+interface DiagnosisDao {
+    @Query("SELECT * FROM diagnosis_templates ORDER BY name ASC")
+    fun observeAll(): Flow<List<DiagnosisTemplate>>
+
+    @Query("SELECT * FROM diagnosis_templates")
+    suspend fun all(): List<DiagnosisTemplate>
+
+    @Query("SELECT * FROM diagnosis_templates WHERE name = :name LIMIT 1")
+    suspend fun byName(name: String): DiagnosisTemplate?
+
+    @Query("SELECT COUNT(*) FROM diagnosis_templates")
+    suspend fun count(): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(d: DiagnosisTemplate): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(list: List<DiagnosisTemplate>)
+
+    @Delete suspend fun delete(d: DiagnosisTemplate)
+}
+
+@Dao
 interface CustomScoreDao {
     @Query("SELECT * FROM custom_scores ORDER BY title ASC")
     fun observeAll(): Flow<List<CustomScore>>

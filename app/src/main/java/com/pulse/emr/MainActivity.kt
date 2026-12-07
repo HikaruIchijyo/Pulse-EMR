@@ -125,6 +125,8 @@ fun PulseNav(vm: PulseViewModel, filledNav: Boolean = true) {
         route == Dest.SettingsCustomScores.route -> Dest.SettingsCustomScores
         route == Dest.SettingsMedicines.route -> Dest.SettingsMedicines
         route == Dest.SettingsSymptoms.route -> Dest.SettingsSymptoms
+        route == Dest.SettingsDiagnoses.route -> Dest.SettingsDiagnoses
+        route == Dest.SettingsTools.route -> Dest.SettingsTools
         route == Dest.SettingsAbout.route -> Dest.SettingsAbout
         else -> Dest.Home
     }
@@ -194,6 +196,8 @@ fun PulseNav(vm: PulseViewModel, filledNav: Boolean = true) {
             composable(Dest.SettingsCustomScores.route) { SettingsCustomScoresScreen(vm, onBack = { nav.popBackStack() }) }
             composable(Dest.SettingsMedicines.route) { SettingsMedicinesScreen(vm, onBack = { nav.popBackStack() }) }
             composable(Dest.SettingsSymptoms.route) { SettingsSymptomsScreen(vm, onBack = { nav.popBackStack() }) }
+            composable(Dest.SettingsDiagnoses.route) { SettingsDiagnosesScreen(vm, onBack = { nav.popBackStack() }) }
+            composable(Dest.SettingsTools.route) { SettingsToolsScreen(onBack = { nav.popBackStack() }, onOpen = { nav.navigate(it.route) }) }
             composable(Dest.SettingsAbout.route) { SettingsAboutScreen(onBack = { nav.popBackStack() }) }
         }
 

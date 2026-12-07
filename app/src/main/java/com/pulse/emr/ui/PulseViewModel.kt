@@ -24,6 +24,7 @@ class PulseViewModel(
     val todayCount = repo.todayVisitCount().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
     val medicines = repo.medicines().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val symptoms = repo.symptoms().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val diagnoses = repo.diagnoses().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val customScores = repo.customScores().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _query = MutableStateFlow("")
@@ -60,6 +61,11 @@ class PulseViewModel(
         repo.saveSymptom(name, category)
     }
     fun deleteSymptom(s: SymptomTemplate) = viewModelScope.launch { repo.deleteSymptom(s) }
+
+    fun saveDiagnosis(name: String, category: String = "General") = viewModelScope.launch {
+        repo.saveDiagnosis(name, category)
+    }
+    fun deleteDiagnosis(d: DiagnosisTemplate) = viewModelScope.launch { repo.deleteDiagnosis(d) }
 
     fun saveCustomScore(score: CustomScore, onDone: (Boolean) -> Unit = {}) = viewModelScope.launch {
         runCatching { repo.saveCustomScore(score) }

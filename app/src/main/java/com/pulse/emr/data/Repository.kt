@@ -58,6 +58,7 @@ class Repository(private val db: AppDatabase) {
 
     fun medicines(): Flow<List<MedicineTemplate>> = db.medicines().observeAll()
     fun symptoms(): Flow<List<SymptomTemplate>> = db.symptoms().observeAll()
+    fun diagnoses(): Flow<List<DiagnosisTemplate>> = db.diagnoses().observeAll()
     fun customScores(): Flow<List<CustomScore>> = db.customScores().observeAll()
 
     /** Upserts by name, so the same medicine typed twice never duplicates. */
@@ -94,6 +95,13 @@ class Repository(private val db: AppDatabase) {
     }
     suspend fun deleteSymptom(s: SymptomTemplate) = db.symptoms().delete(s)
 
+    suspend fun saveDiagnosis(name: String, category: String = "General") {
+        val n = name.trim()
+        if (n.isBlank()) return
+        if (db.diagnoses().byName(n) == null) db.diagnoses().insert(DiagnosisTemplate(name = n, category = category))
+    }
+    suspend fun deleteDiagnosis(d: DiagnosisTemplate) = db.diagnoses().delete(d)
+
     suspend fun saveCustomScore(s: CustomScore) {
         val existing = db.customScores().byKey(s.key)
         if (existing != null && s.id == 0L) db.customScores().update(s.copy(id = existing.id, createdAt = existing.createdAt))
@@ -122,6 +130,13 @@ class Repository(private val db: AppDatabase) {
             SeedData.symptoms.filter { it.name.trim().lowercase() !in existing }
                 .forEach { db.symptoms().insert(it) }
         }
+        if (db.diagnoses().count() == 0) {
+            db.diagnoses().insertAll(SeedData.diagnoses)
+        } else {
+            val existing = db.diagnoses().all().map { it.name.trim().lowercase() }.toHashSet()
+            SeedData.diagnoses.filter { it.name.trim().lowercase() !in existing }
+                .forEach { db.diagnoses().insert(it) }
+        }
     }
 
     suspend fun nextPatientId(): String {
@@ -136,6 +151,7 @@ class Repository(private val db: AppDatabase) {
         val rxAdded: Int = 0,
         val medicinesAdded: Int = 0,
         val symptomsAdded: Int = 0,
+        val diagnosesAdded: Int = 0,
         val customScoresAdded: Int = 0
     )
 
@@ -148,7 +164,7 @@ class Repository(private val db: AppDatabase) {
         fun android.database.Cursor.l(col:String): Long = getLong(getColumnIndexOrThrow(col))
         fun android.database.Cursor.lNull(col:String): Long? = if (isNull(getColumnIndexOrThrow(col))) null else getLong(getColumnIndexOrThrow(col))
         fun android.database.Cursor.i(col:String): Int = getInt(getColumnIndexOrThrow(col))
-        var pa=0; var va=0; var pra=0; var ra=0; var ma=0; var sa=0; var ca=0
+        var pa=0; var va=0; var pra=0; var ra=0; var ma=0; var sa=0; var da=0; var ca=0
 
         fun hasTable(t: String): Boolean = src.rawQuery(
             "SELECT name FROM sqlite_master WHERE type='table' AND name = ?", arrayOf(t)
@@ -277,6 +293,22 @@ class Repository(private val db: AppDatabase) {
             }
         }
 
+        if (hasTable("diagnosis_templates")) {
+            src.rawQuery("SELECT * FROM diagnosis_templates", null).use { c ->
+                while (c.moveToNext()) {
+                    val name = c.str("name").trim()
+                    if (name.isBlank() || db.diagnoses().byName(name) != null) continue
+                    db.diagnoses().insert(DiagnosisTemplate(
+                        name = name,
+                        category = c.str("category").ifBlank { "General" },
+                        builtIn = c.i("builtIn") != 0,
+                        createdAt = c.l("createdAt")
+                    ))
+                    da++
+                }
+            }
+        }
+
         if (hasTable("custom_scores")) {
             src.rawQuery("SELECT * FROM custom_scores", null).use { c ->
                 while (c.moveToNext()) {
@@ -294,7 +326,7 @@ class Repository(private val db: AppDatabase) {
                 }
             }
         }
-        return MergeResult(pa,va,pra,ra,ma,sa,ca)
+        return MergeResult(pa,va,pra,ra,ma,sa,da,ca)
     }
 
     private fun dbQueryLong(sql: String, args: Array<String>): Long? {
