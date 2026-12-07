@@ -1,6 +1,7 @@
 package com.pulse.emr.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -13,6 +14,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
@@ -22,8 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pulse.emr.data.MedicineTemplate
 import com.pulse.emr.data.Patient
 import com.pulse.emr.data.RxItem
+import com.pulse.emr.data.SymptomTemplate
 import com.pulse.emr.data.Visit
 import com.pulse.emr.ui.PulseViewModel
 import com.pulse.emr.ui.components.*
@@ -91,6 +95,10 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
 
     val patients by vm.patients.collectAsState()
     val settings by vm.settingsState.collectAsState()
+    val medicines by vm.medicines.collectAsState()
+    val symptoms by vm.symptoms.collectAsState()
+    val customScores by vm.customScores.collectAsState()
+    var showInvestigations by remember { mutableStateOf(false) }
     var showPatientPicker by remember { mutableStateOf(false) }
     var templateMenu by remember { mutableStateOf(false) }
 
@@ -176,6 +184,8 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
 
     fun save(andPrescription: Boolean, stay: Boolean = false, after: ((Long) -> Unit)? = null) {
         if (patientIdFk == 0L) { showPatientPicker = true; return }
+        complaints.split("\n").map { it.trim().trim('-', '•') }.filter { it.isNotBlank() && it.length in 3..60 }
+            .take(6).forEach { vm.saveSymptom(it, "General") }
         val v = buildVisit()
         vm.saveVisit(v) { newId ->
             visitId = newId
@@ -225,7 +235,11 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
 
         // HISTORY SECTION
         item { SectionHeader("History & complaints") }
-        item { Field("Presenting complaint", complaints, { complaints = it }, lines = 2, placeholder = "Chief complaint (default shown)") }
+        item { Field("Presenting complaint", complaints, { complaints = it }, placeholder = "Chief complaint (default shown)") }
+        item { SymptomSuggestionRow(complaints, symptoms, onPick = { s ->
+            complaints = if (complaints.isBlank()) s.name else complaints.trimEnd() + ", " + s.name
+            vm.saveSymptom(s.name, s.category)
+        }) }
         item {
             PulseCard {
                 Text("History template", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -246,13 +260,13 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
                 Spacer(Modifier.height(10.dp))
                 when {
                     template.name == "None" -> Text("No history template selected. Presenting complaint will be saved.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    template.fields.isEmpty() -> Field("History (free text)", historyFree, { historyFree = it }, lines = 5, placeholder = "Write history...")
+                    template.fields.isEmpty() -> Field("History (free text)", historyFree, { historyFree = it }, placeholder = "Write history...")
                     else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         template.fields.forEach { field ->
                             SmallField(field, historyValues[field] ?: "", { v -> historyValues = historyValues + (field to v) }, Modifier.fillMaxWidth(), "Enter $field")
                         }
                         Spacer(Modifier.height(4.dp))
-                        Field("Additional notes (optional)", historyFree, { historyFree = it }, lines = 2, placeholder = "Any extra history note")
+                        Field("Additional notes (optional)", historyFree, { historyFree = it }, placeholder = "Any extra history note")
                     }
                 }
             }
@@ -271,8 +285,23 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
                 }
             }
         }
-        item { Field("Provisional diagnosis", diagnosis, { diagnosis = it }, lines = 2) }
-        item { Field("Investigations", investigations, { investigations = it }, lines = 2) }
+        item { Field("Provisional diagnosis", diagnosis, { diagnosis = it }) }
+
+        item {
+            PulseCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Investigations", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("Pick from the list or type your own notes below.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = { showInvestigations = true }) {
+                        Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(4.dp)); Text("Pick")
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Field("Investigations", investigations, { investigations = it })
+            }
+        }
 
         item { SectionHeader("Clinical scores", "Add score") { showScorePicker = true } }
         item {
@@ -325,7 +354,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
         }
 
         item { SectionHeader("Plan & Follow-up") }
-        item { Field("Advice", advice, { advice = it }, lines = 2) }
+        item { Field("Advice", advice, { advice = it }) }
         item { Field("Follow-up date (YYYY-MM-DD)", followUp, { followUp = it }, placeholder = "2026-12-20") }
 
         item { Spacer(Modifier.height(6.dp)) }
@@ -366,8 +395,22 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
     if ((rxType != null || editRx != null) && pres != null) {
         val defaultRoute = when (rxType) { "IV" -> "IV"; "Oral" -> "oral"; "Other" -> "topical"; else -> (editRx?.route ?: "oral") }
         val defaultForm = when (rxType) { "IV" -> "Inj"; "Oral" -> "Tab"; "Other" -> "Cream"; else -> (editRx?.dosageForm ?: "Tab") }
-        VisitRxItemSheet(existing = editRx, defaultRoute = defaultRoute, defaultForm = defaultForm, onDismiss = { addRxType = null; editRx = null }, onSave = { item ->
+        VisitRxItemSheet(existing = editRx, defaultRoute = defaultRoute, defaultForm = defaultForm, medicines = medicines, onDismiss = { addRxType = null; editRx = null }, onSave = { item ->
             vm.saveRxItem(item.copy(prescriptionId = pres.id))
+            if (item.name.isNotBlank()) {
+                vm.saveMedicine(
+                    MedicineTemplate(
+                        dosageForm = item.dosageForm,
+                        name = item.name,
+                        strength = item.strength,
+                        defaultDose = item.dose,
+                        defaultRoute = item.route,
+                        defaultFrequency = item.frequency,
+                        defaultDuration = item.duration,
+                        defaultInstruction = item.instruction
+                    )
+                )
+            }
             addRxType = null; editRx = null
         })
     }
@@ -387,9 +430,23 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
     }
     if (showScorePicker) {
         ScorePickerDialog(
-            defs = ScoreDefs.filter { it.key !in settings.disabledScores },
+            defs = ScoreDefs.filter { it.key !in settings.disabledScores } + customScores.map {
+                ScoreDef("custom:${it.key}", it.title, it.subtitle.ifBlank { "Custom score" })
+            },
+            customScores = customScores,
             onDismiss = { showScorePicker = false },
             onApply = { block -> clinicalScores = if (clinicalScores.isBlank()) block else clinicalScores.trimEnd() + "\n\n" + block; showScorePicker = false }
+        )
+    }
+    if (showInvestigations) {
+        InvestigationPickerSheet(
+            onDismiss = { showInvestigations = false },
+            onAdd = { picked ->
+                val existing = investigations.lines().map { it.trim() }.filter { it.isNotBlank() }.toMutableList()
+                picked.forEach { p -> if (existing.none { it.equals(p, true) }) existing.add(p) }
+                investigations = existing.joinToString("\n")
+                showInvestigations = false
+            }
         )
     }
 }
@@ -470,7 +527,7 @@ private fun RxSectionCard(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultForm: String = "Tab", onDismiss: () -> Unit, onSave: (RxItem) -> Unit) {
+fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultForm: String = "Tab", medicines: List<MedicineTemplate> = emptyList(), onDismiss: () -> Unit, onSave: (RxItem) -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var form by remember { mutableStateOf(existing?.dosageForm ?: defaultForm) }
     var name by remember { mutableStateOf(existing?.name ?: "") }
@@ -512,6 +569,38 @@ fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultFo
                 }
             }
             item { Field("Medicine name *", name, { name = it }, placeholder = if (isInjectionLike()) "e.g. Paracetamol" else "e.g. Amoxicillin") }
+            if (name.isNotBlank()) {
+                val q = name.trim().lowercase(Locale.getDefault())
+                val matches = medicines.filter {
+                    it.name.lowercase(Locale.getDefault()).contains(q) ||
+                        (it.generic.isNotBlank() && it.generic.lowercase(Locale.getDefault()).contains(q))
+                }.take(8)
+                if (matches.isNotEmpty()) {
+                    item {
+                        Column {
+                            Text("Suggestions", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.height(4.dp))
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                matches.forEach { m ->
+                                    AssistChip(
+                                        onClick = {
+                                            form = m.dosageForm
+                                            name = m.name
+                                            strength = m.strength
+                                            dose = m.defaultDose
+                                            route = m.defaultRoute
+                                            freq = m.defaultFrequency
+                                            duration = m.defaultDuration
+                                            instr = m.defaultInstruction
+                                        },
+                                        label = { Text(if (m.generic.isBlank()) m.name else "${m.name} · ${m.generic}", fontSize = 12.sp) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if (isInjectionLike()) {
                 item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { SmallField("Strength (amount)", strength, { strength = it }, Modifier.weight(1f), "1g / 500mg"); SmallField("Frequency", freq, { freq = it }, Modifier.weight(1f), "stat / TDS") } }
                 item {
@@ -533,9 +622,109 @@ fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultFo
         }
     }
 }
+@Composable
+private fun SymptomSuggestionRow(query: String, symptoms: List<SymptomTemplate>, onPick: (SymptomTemplate) -> Unit) {
+    val q = query.trim().lowercase(Locale.getDefault())
+    if (q.length < 2) return
+    val matches = symptoms.filter {
+        val n = it.name.lowercase(Locale.getDefault())
+        n.contains(q) || q.contains(n)
+    }.take(8)
+    if (matches.isEmpty()) return
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        matches.forEach { s ->
+            AssistChip(onClick = { onPick(s) }, label = { Text(s.name, fontSize = 12.sp, maxLines = 1) })
+        }
+    }
+}
+
+private val INVESTIGATION_GROUPS: List<Pair<String, List<String>>> = listOf(
+    "Labs" to listOf(
+        "CBC", "ESR", "CRP", "Blood sugar (fasting)", "Blood sugar (random)", "HbA1c",
+        "Urea", "Creatinine", "Electrolytes", "LFTs", "Serum amylase", "Lipase",
+        "Troponin", "CK-MB", "D-dimer", "PT/INR", "APTT", "Blood group", "Urine complete",
+        "Urine culture", "Pregnancy test", "Serum uric acid", "Lipid profile", "Thyroid profile"
+    ),
+    "Imaging" to listOf(
+        "X-ray chest PA", "X-ray abdomen", "X-ray spine", "Ultrasound abdomen", "Ultrasound pelvis",
+        "CT head", "CT abdomen", "MRI", "ECG", "Echocardiography", "Doppler study", "Mammography"
+    ),
+    "Microbiology" to listOf(
+        "Blood culture", "Sputum culture", "Throat swab", "Wound swab", "Stool culture",
+        "Malaria smear", "Dengue NS1/IgM", "Typhidot", "Hepatitis B/C screening", "HIV screening"
+    ),
+    "Special" to listOf(
+        "Endoscopy", "Colonoscopy", "Biopsy", "Spirometry", "ABG", "Lumbar puncture",
+        "Bone marrow", "Allergy testing", "Nerve conduction study", "EEG"
+    )
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ScorePickerDialog(defs: List<ScoreDef>, onDismiss: () -> Unit, onApply: (String) -> Unit) {
+private fun InvestigationPickerSheet(onDismiss: () -> Unit, onAdd: (List<String>) -> Unit) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var category by remember { mutableStateOf("Labs") }
+    var query by remember { mutableStateOf("") }
+    val selected = remember { mutableStateListOf<String>() }
+    val q = query.trim().lowercase(Locale.getDefault())
+    val source = INVESTIGATION_GROUPS.firstOrNull { it.first == category }?.second ?: emptyList()
+    val visible = if (q.isBlank()) source else INVESTIGATION_GROUPS.flatMap { it.second }.distinct()
+        .filter { it.lowercase(Locale.getDefault()).contains(q) }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { Text("Pick investigations", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
+            item { Text("Tick any number of tests, then tap Add selected.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Search tests") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                    trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, null) } },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp)
+                )
+            }
+            if (q.isBlank()) {
+                item {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        INVESTIGATION_GROUPS.forEach { (name, _) ->
+                            FilterChip(selected = category == name, onClick = { category = name }, label = { Text(name) })
+                        }
+                    }
+                }
+            }
+            items(visible) { name ->
+                val checked = name in selected
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = checked,
+                        onCheckedChange = { c -> if (c) selected.add(name) else selected.remove(name) }
+                    )
+                    Text(name, fontSize = 14.sp)
+                }
+            }
+            if (visible.isEmpty()) {
+                item { Text("No test matches \"$query\".", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            item {
+                Spacer(Modifier.height(4.dp))
+                Button(
+                    onClick = { onAdd(selected.toList()) },
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    enabled = selected.isNotEmpty(),
+                    shape = RoundedCornerShape(14.dp)
+                ) { Text(if (selected.isEmpty()) "Add selected" else "Add selected (${selected.size})") }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScorePickerDialog(defs: List<ScoreDef>, customScores: List<com.pulse.emr.data.CustomScore>, onDismiss: () -> Unit, onApply: (String) -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selected by remember { mutableStateOf<ScoreDef?>(null) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
@@ -570,7 +759,7 @@ private fun ScorePickerDialog(defs: List<ScoreDef>, onDismiss: () -> Unit, onApp
                 Text(def.subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Tick the criteria present, then save the score to this visit.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(6.dp))
-                ScoreRunner(def.key) { result -> onApply(result.detail) }
+                ScoreRunner(def.key, customScores) { result -> onApply(result.detail) }
                 Spacer(Modifier.height(24.dp))
             }
         }

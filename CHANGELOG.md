@@ -6,6 +6,28 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-07
+
+### Added
+
+- **Tools library** — new *Medicines*, *Symptoms* and *Custom scores* screens in
+  Settings. Medicines ship with ~150 common Pakistani brand names (Panadol,
+  Azomax, …) paired with generic/formula names; symptoms ship categorised and
+  both lists save whatever you use and suggest it while typing.
+- **Custom scores from AI JSON** — paste any AI-generated score JSON, Pulse
+  validates it and adds it to the visit “Add score” list.
+- **Investigation picker** — pick tests from category chips or search, tick as
+  many as needed and add them to the visit; typed notes stay as they are.
+
+### Changed
+
+- **Note fields** — complaint, history, diagnosis, investigations and advice are
+  one line by default and grow as you type.
+- **Backup** — choose the default restore action (Merge or Replace); both stay
+  available on the backup screen.
+- **Score output** — prescriptions, PDF and QR now print only the criteria
+  lines (`Label = +ve/-ve`), with no score name, total or interpretation.
+
 ## [0.1.3] - 2026-12-07
 
 ### Added

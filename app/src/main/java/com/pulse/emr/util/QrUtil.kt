@@ -67,8 +67,7 @@ object QrUtil {
         if (visit.provisionalDiagnosis.isNotBlank()) sb.appendLine("Diagnosis: ${visit.provisionalDiagnosis}")
         if (visit.investigations.isNotBlank()) sb.appendLine("Investigations: ${visit.investigations}")
         if (visit.clinicalScores.isNotBlank()) {
-            sb.appendLine("Clinical scores:")
-            visit.clinicalScores.lines().filter { it.isNotBlank() }.forEach { sb.appendLine("- ${it.trim()}") }
+            visit.clinicalScores.lines().map { it.trim() }.forEach { if (it.isNotBlank()) sb.appendLine(it) }
         }
         sb.appendLine()
         sb.appendLine("Medicines:")

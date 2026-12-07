@@ -288,7 +288,7 @@ object BackupManager {
                 val db = android.database.sqlite.SQLiteDatabase.openDatabase(tmp.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY)
                 val result = repo.mergeFromBackupDb(db)
                 db.close()
-                Result(true, "Merge complete. Added ${result.patientsAdded} patient(s), ${result.visitsAdded} visit(s), ${result.prescriptionsAdded} prescription(s), ${result.rxAdded} medicine line(s). Existing data was kept.")
+                Result(true, "Merge complete. Added ${result.patientsAdded} patient(s), ${result.visitsAdded} visit(s), ${result.prescriptionsAdded} prescription(s), ${result.rxAdded} medicine line(s), ${result.medicinesAdded} medicine(s), ${result.symptomsAdded} symptom(s), ${result.customScoresAdded} score(s). Existing data was kept.")
             }.getOrElse { e -> Result(false, "Merge failed: ${e.message ?: "unknown error"}") }
                 .also { tmp.delete() }
         }

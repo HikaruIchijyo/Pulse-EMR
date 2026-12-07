@@ -57,15 +57,70 @@ class Repository(private val db: AppDatabase) {
     suspend fun updatePrescription(p: Prescription) = db.prescriptions().update(p)
 
     fun medicines(): Flow<List<MedicineTemplate>> = db.medicines().observeAll()
-    suspend fun saveMedicine(m: MedicineTemplate) = db.medicines().insert(m)
+    fun symptoms(): Flow<List<SymptomTemplate>> = db.symptoms().observeAll()
+    fun customScores(): Flow<List<CustomScore>> = db.customScores().observeAll()
+
+    /** Upserts by name, so the same medicine typed twice never duplicates. */
+    suspend fun saveMedicine(m: MedicineTemplate): Long {
+        val name = m.name.trim()
+        if (name.isBlank()) return m.id
+        val existing = if (m.id == 0L) db.medicines().byName(name) else null
+        return when {
+            m.id != 0L -> { db.medicines().update(m); m.id }
+            existing != null -> {
+                db.medicines().update(
+                    existing.copy(
+                        dosageForm = m.dosageForm.ifBlank { existing.dosageForm },
+                        generic = m.generic.ifBlank { existing.generic },
+                        strength = m.strength.ifBlank { existing.strength },
+                        defaultDose = m.defaultDose.ifBlank { existing.defaultDose },
+                        defaultRoute = m.defaultRoute.ifBlank { existing.defaultRoute },
+                        defaultFrequency = m.defaultFrequency.ifBlank { existing.defaultFrequency },
+                        defaultDuration = m.defaultDuration.ifBlank { existing.defaultDuration },
+                        defaultInstruction = m.defaultInstruction.ifBlank { existing.defaultInstruction }
+                    )
+                )
+                existing.id
+            }
+            else -> db.medicines().insert(m.copy(name = name))
+        }
+    }
     suspend fun deleteMedicine(m: MedicineTemplate) = db.medicines().delete(m)
+
+    suspend fun saveSymptom(name: String, category: String = "General") {
+        val n = name.trim()
+        if (n.isBlank()) return
+        if (db.symptoms().byName(n) == null) db.symptoms().insert(SymptomTemplate(name = n, category = category))
+    }
+    suspend fun deleteSymptom(s: SymptomTemplate) = db.symptoms().delete(s)
+
+    suspend fun saveCustomScore(s: CustomScore) {
+        val existing = db.customScores().byKey(s.key)
+        if (existing != null && s.id == 0L) db.customScores().update(s.copy(id = existing.id, createdAt = existing.createdAt))
+        else db.customScores().insert(s)
+    }
+    suspend fun deleteCustomScore(s: CustomScore) = db.customScores().delete(s)
+
+    /** Only seeds when the table is empty, so user edits and deletions persist. */
+    suspend fun seedStarterData() {
+        if (db.medicines().count() == 0) db.medicines().insertAll(SeedData.medicines)
+        if (db.symptoms().count() == 0) db.symptoms().insertAll(SeedData.symptoms)
+    }
 
     suspend fun nextPatientId(): String {
         val n = db.patients().count() + 1
         return "P-" + n.toString().padStart(4, '0')
     }
 
-    data class MergeResult(val patientsAdded:Int=0, val visitsAdded:Int=0, val prescriptionsAdded:Int=0, val rxAdded:Int=0)
+    data class MergeResult(
+        val patientsAdded: Int = 0,
+        val visitsAdded: Int = 0,
+        val prescriptionsAdded: Int = 0,
+        val rxAdded: Int = 0,
+        val medicinesAdded: Int = 0,
+        val symptomsAdded: Int = 0,
+        val customScoresAdded: Int = 0
+    )
 
     /**
      * Merge records from a backup SQLite DB into the current DB. Existing rows are kept.
@@ -76,7 +131,17 @@ class Repository(private val db: AppDatabase) {
         fun android.database.Cursor.l(col:String): Long = getLong(getColumnIndexOrThrow(col))
         fun android.database.Cursor.lNull(col:String): Long? = if (isNull(getColumnIndexOrThrow(col))) null else getLong(getColumnIndexOrThrow(col))
         fun android.database.Cursor.i(col:String): Int = getInt(getColumnIndexOrThrow(col))
-        var pa=0; var va=0; var pra=0; var ra=0
+        var pa=0; var va=0; var pra=0; var ra=0; var ma=0; var sa=0; var ca=0
+
+        fun hasTable(t: String): Boolean = src.rawQuery(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name = ?", arrayOf(t)
+        ).use { it.moveToFirst() }
+        fun hasColumn(t: String, col: String): Boolean = src.rawQuery("PRAGMA table_info($t)", null).use { c ->
+            val nameIdx = c.getColumnIndexOrThrow("name")
+            var found = false
+            while (c.moveToNext()) if (c.getString(nameIdx) == col) found = true
+            found
+        }
 
         val patientMap = mutableMapOf<Long, Long>() // oldId -> newId
         src.rawQuery("SELECT * FROM patients", null).use { c ->
@@ -148,7 +213,71 @@ class Repository(private val db: AppDatabase) {
                 ra++
             }
         }
-        return MergeResult(pa,va,pra,ra)
+
+        if (hasTable("medicine_templates")) {
+            val genericCol = hasColumn("medicine_templates", "generic")
+            src.rawQuery("SELECT * FROM medicine_templates", null).use { c ->
+                while (c.moveToNext()) {
+                    val name = c.str("name").trim()
+                    if (name.isBlank()) continue
+                    val generic = if (genericCol) c.str("generic") else ""
+                    val existing = db.medicines().byName(name)
+                    if (existing != null) {
+                        if (existing.generic.isBlank() && generic.isNotBlank()) {
+                            db.medicines().update(existing.copy(generic = generic))
+                        }
+                        continue
+                    }
+                    db.medicines().insert(MedicineTemplate(
+                        dosageForm = c.str("dosageForm").ifBlank { "Tab" },
+                        name = name,
+                        generic = generic,
+                        strength = c.str("strength"),
+                        defaultDose = c.str("defaultDose"),
+                        defaultRoute = c.str("defaultRoute").ifBlank { "oral" },
+                        defaultFrequency = c.str("defaultFrequency"),
+                        defaultDuration = c.str("defaultDuration"),
+                        defaultInstruction = c.str("defaultInstruction")
+                    ))
+                    ma++
+                }
+            }
+        }
+
+        if (hasTable("symptom_templates")) {
+            src.rawQuery("SELECT * FROM symptom_templates", null).use { c ->
+                while (c.moveToNext()) {
+                    val name = c.str("name").trim()
+                    if (name.isBlank() || db.symptoms().byName(name) != null) continue
+                    db.symptoms().insert(SymptomTemplate(
+                        name = name,
+                        category = c.str("category").ifBlank { "General" },
+                        builtIn = c.i("builtIn") != 0,
+                        createdAt = c.l("createdAt")
+                    ))
+                    sa++
+                }
+            }
+        }
+
+        if (hasTable("custom_scores")) {
+            src.rawQuery("SELECT * FROM custom_scores", null).use { c ->
+                while (c.moveToNext()) {
+                    val key = c.str("key").trim()
+                    if (key.isBlank() || db.customScores().byKey(key) != null) continue
+                    db.customScores().insert(CustomScore(
+                        key = key,
+                        title = c.str("title"),
+                        subtitle = c.str("subtitle"),
+                        criteriaJson = c.str("criteriaJson"),
+                        bandsJson = c.str("bandsJson"),
+                        createdAt = c.l("createdAt")
+                    ))
+                    ca++
+                }
+            }
+        }
+        return MergeResult(pa,va,pra,ra,ma,sa,ca)
     }
 
     private fun dbQueryLong(sql: String, args: Array<String>): Long? {

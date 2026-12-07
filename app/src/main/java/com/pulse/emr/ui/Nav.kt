@@ -11,6 +11,9 @@ sealed class Dest(val route: String) {
     data object SettingsBackup : Dest("settings/backup")
     data object SettingsPrivacy : Dest("settings/privacy")
     data object SettingsScores : Dest("settings/scores")
+    data object SettingsCustomScores : Dest("settings/custom-scores")
+    data object SettingsMedicines : Dest("settings/medicines")
+    data object SettingsSymptoms : Dest("settings/symptoms")
     data object SettingsAbout : Dest("settings/about")
     data object PatientDetail : Dest("patient/{id}") { fun of(id: Long) = "patient/$id" }
     data object Visit : Dest("visit?patientId={patientId}&visitId={visitId}") {

@@ -19,6 +19,12 @@ enum class BackupFrequency(val days: Long, val label: String) {
     Monthly(30, "Monthly")
 }
 
+/** What a restore does by default: merge into the current records or replace them. */
+enum class BackupAction(val label: String, val hint: String) {
+    Merge("Merge", "Keep current records and add what is missing from the backup"),
+    Replace("Replace", "Replace everything on this phone with the backup")
+}
+
 data class DoctorProfile(
     val doctorName: String = "",
     val qualification: String = "",
@@ -48,7 +54,8 @@ data class AppSettings(
     val backupKeepCount: Int = 10,
     val backupCount: Int = 0,
     val appLockEnabled: Boolean = false,
-    val disabledScores: Set<String> = emptySet()
+    val disabledScores: Set<String> = emptySet(),
+    val backupDefaultAction: BackupAction = BackupAction.Merge
 )
 
 class SettingsStore(private val context: Context) {
@@ -78,6 +85,7 @@ class SettingsStore(private val context: Context) {
         val BACKUP_COUNT = intPreferencesKey("backup_count")
         val APP_LOCK = booleanPreferencesKey("app_lock")
         val SCORES_DISABLED = stringSetPreferencesKey("scores_disabled")
+        val BACKUP_ACTION = stringPreferencesKey("backup_action")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -109,7 +117,9 @@ class SettingsStore(private val context: Context) {
             backupKeepCount = p[K.BACKUP_KEEP] ?: 10,
             backupCount = p[K.BACKUP_COUNT] ?: 0,
             appLockEnabled = p[K.APP_LOCK] ?: false,
-            disabledScores = p[K.SCORES_DISABLED] ?: emptySet()
+            disabledScores = p[K.SCORES_DISABLED] ?: emptySet(),
+            backupDefaultAction = runCatching { BackupAction.valueOf(p[K.BACKUP_ACTION] ?: "Merge") }
+                .getOrDefault(BackupAction.Merge)
         )
     }
 
@@ -131,6 +141,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setBackupKeepCount(count: Int) { context.dataStore.edit { it[K.BACKUP_KEEP] = count.coerceIn(1, 100) } }
     suspend fun setBackupCount(count: Int) { context.dataStore.edit { it[K.BACKUP_COUNT] = count.coerceAtLeast(0) } }
     suspend fun setAppLockEnabled(enabled: Boolean) { context.dataStore.edit { it[K.APP_LOCK] = enabled } }
+    suspend fun setBackupDefaultAction(action: BackupAction) { context.dataStore.edit { it[K.BACKUP_ACTION] = action.name } }
 
     suspend fun setScoreEnabled(key: String, enabled: Boolean) {
         context.dataStore.edit { p ->

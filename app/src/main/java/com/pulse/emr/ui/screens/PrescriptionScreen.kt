@@ -94,7 +94,6 @@ fun PrescriptionScreen(vm: PulseViewModel, visitId: Long, onBack: () -> Unit) {
                 if (!v?.provisionalDiagnosis.isNullOrBlank()) Text("Dx: ${v?.provisionalDiagnosis}", fontSize = 13.sp, maxLines = 2)
                 if (!v?.clinicalScores.isNullOrBlank()) {
                     Spacer(Modifier.height(6.dp))
-                    Text("Clinical scores", fontWeight = FontWeight.Medium, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                     Text(v?.clinicalScores ?: "", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

@@ -23,6 +23,8 @@ class PulseViewModel(
     val followUps = repo.followUps().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val todayCount = repo.todayVisitCount().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
     val medicines = repo.medicines().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val symptoms = repo.symptoms().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val customScores = repo.customScores().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _query = MutableStateFlow("")
     val query = _query.asStateFlow()
@@ -52,6 +54,19 @@ class PulseViewModel(
     fun updatePrescription(p: Prescription) = viewModelScope.launch { repo.updatePrescription(p) }
 
     fun saveMedicine(m: MedicineTemplate) = viewModelScope.launch { repo.saveMedicine(m) }
+    fun deleteMedicine(m: MedicineTemplate) = viewModelScope.launch { repo.deleteMedicine(m) }
+
+    fun saveSymptom(name: String, category: String = "General") = viewModelScope.launch {
+        repo.saveSymptom(name, category)
+    }
+    fun deleteSymptom(s: SymptomTemplate) = viewModelScope.launch { repo.deleteSymptom(s) }
+
+    fun saveCustomScore(score: CustomScore, onDone: (Boolean) -> Unit = {}) = viewModelScope.launch {
+        runCatching { repo.saveCustomScore(score) }
+            .onSuccess { onDone(true) }
+            .onFailure { onDone(false) }
+    }
+    fun deleteCustomScore(score: CustomScore) = viewModelScope.launch { repo.deleteCustomScore(score) }
 
     fun setTheme(mode: ThemeMode) = viewModelScope.launch { settings.setTheme(mode) }
     fun setAccent(accent: Accent) = viewModelScope.launch { settings.setAccent(accent) }
@@ -79,6 +94,7 @@ class PulseViewModel(
     fun setBackupKeepCount(count: Int) = viewModelScope.launch { settings.setBackupKeepCount(count) }
     fun setAppLockEnabled(enabled: Boolean) = viewModelScope.launch { settings.setAppLockEnabled(enabled) }
     fun setScoreEnabled(key: String, enabled: Boolean) = viewModelScope.launch { settings.setScoreEnabled(key, enabled) }
+    fun setBackupDefaultAction(action: BackupAction) = viewModelScope.launch { settings.setBackupDefaultAction(action) }
     fun refreshBackupInfo() = viewModelScope.launch {
         val s = settings.settings.first()
         val uri = runCatching { Uri.parse(s.backupFolderUri) }.getOrNull() ?: return@launch

@@ -25,5 +25,7 @@ class PulseApp : Application() {
             val s = settings.settings.first()
             BackupScheduler.apply(this@PulseApp, s.autoBackup, s.backupFrequency)
         }
+        // First run (or a restore into an empty db): fill the starter libraries.
+        appScope.launch { runCatching { repository.seedStarterData() } }
     }
 }

@@ -93,6 +93,70 @@ interface RxDao {
 interface MedicineDao {
     @Query("SELECT * FROM medicine_templates ORDER BY name ASC")
     fun observeAll(): Flow<List<MedicineTemplate>>
-    @Insert suspend fun insert(m: MedicineTemplate): Long
+
+    @Query("SELECT * FROM medicine_templates")
+    suspend fun all(): List<MedicineTemplate>
+
+    @Query("SELECT * FROM medicine_templates WHERE name = :name LIMIT 1")
+    suspend fun byName(name: String): MedicineTemplate?
+
+    @Query("SELECT COUNT(*) FROM medicine_templates")
+    suspend fun count(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(m: MedicineTemplate): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(list: List<MedicineTemplate>)
+
+    @Update suspend fun update(m: MedicineTemplate)
     @Delete suspend fun delete(m: MedicineTemplate)
+}
+
+@Dao
+interface SymptomDao {
+    @Query("SELECT * FROM symptom_templates ORDER BY name ASC")
+    fun observeAll(): Flow<List<SymptomTemplate>>
+
+    @Query("SELECT * FROM symptom_templates")
+    suspend fun all(): List<SymptomTemplate>
+
+    @Query("SELECT * FROM symptom_templates WHERE name = :name LIMIT 1")
+    suspend fun byName(name: String): SymptomTemplate?
+
+    @Query("SELECT COUNT(*) FROM symptom_templates")
+    suspend fun count(): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(s: SymptomTemplate): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(list: List<SymptomTemplate>)
+
+    @Delete suspend fun delete(s: SymptomTemplate)
+}
+
+@Dao
+interface CustomScoreDao {
+    @Query("SELECT * FROM custom_scores ORDER BY title ASC")
+    fun observeAll(): Flow<List<CustomScore>>
+
+    @Query("SELECT * FROM custom_scores")
+    suspend fun all(): List<CustomScore>
+
+    @Query("SELECT * FROM custom_scores WHERE key = :key LIMIT 1")
+    suspend fun byKey(key: String): CustomScore?
+
+    @Query("SELECT COUNT(*) FROM custom_scores")
+    suspend fun count(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(s: CustomScore): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(list: List<CustomScore>)
+
+    @Update suspend fun update(s: CustomScore)
+
+    @Delete suspend fun delete(s: CustomScore)
 }

@@ -92,7 +92,39 @@ data class MedicineTemplate(
     val defaultRoute: String = "oral",
     val defaultFrequency: String = "",
     val defaultDuration: String = "",
-    val defaultInstruction: String = ""
+    val defaultInstruction: String = "",
+    /** Generic / formula name, so a locally known brand also works internationally. */
+    val generic: String = ""
+)
+
+@Entity(
+    tableName = "symptom_templates",
+    indices = [Index(value = ["name"], unique = true)]
+)
+data class SymptomTemplate(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val category: String = "General",
+    val builtIn: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+/**
+ * A score defined by pasted AI-generated JSON. [criteriaJson] is a JSON array of
+ * {"label","points"} and [bandsJson] an optional array of {"min","max","label"}.
+ */
+@Entity(
+    tableName = "custom_scores",
+    indices = [Index(value = ["key"], unique = true)]
+)
+data class CustomScore(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val key: String,
+    val title: String,
+    val subtitle: String = "",
+    val criteriaJson: String,
+    val bandsJson: String = "",
+    val createdAt: Long = System.currentTimeMillis()
 )
 
 data class VisitWithPatient(

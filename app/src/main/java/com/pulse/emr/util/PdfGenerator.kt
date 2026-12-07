@@ -163,15 +163,13 @@ object PdfGenerator {
             y += 4f
         }
         block("Investigations", visit.investigations)
-        // Clinical scores (keep lines, readable)
+        // Clinical scores: criteria lines only (no score name, total or interpretation)
         if (visit.clinicalScores.isNotBlank()) {
-            c.drawText("Clinical Scores / Criteria", M, y, tp(9.5f, accent, true))
-            y += 13f
-            val scoreLines = visit.clinicalScores.lines().map { it.trim() }.filter { it.isNotBlank() }
-            for (ln in scoreLines.take(16)) {
-                val wrapped = wrapText(ln, W - 2 * M - 8f, tp(9f))
-                wrapped.forEachIndexed { wi, wln ->
-                    c.drawText((if (wi == 0) "• " else "  ") + wln, M, y, tp(9f, ink))
+            for (ln in visit.clinicalScores.lines().map { it.trim() }) {
+                if (ln.isBlank()) { y += 4f; continue }
+                val wrapped = wrapText(ln, W - 2 * M, tp(9f))
+                wrapped.forEach { wln ->
+                    c.drawText(wln, M, y, tp(9f, ink))
                     y += 12f
                 }
             }

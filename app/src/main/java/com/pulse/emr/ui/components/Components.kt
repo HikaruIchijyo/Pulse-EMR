@@ -133,7 +133,8 @@ fun Field(label: String, value: String, onChange: (String) -> Unit, modifier: Mo
     OutlinedTextField(
         value = value, onValueChange = onChange, modifier = modifier.fillMaxWidth(),
         label = { Text(label) }, placeholder = { if (placeholder.isNotEmpty()) Text(placeholder) },
-        minLines = lines, maxLines = if (lines == 1) 1 else lines + 2, shape = RoundedCornerShape(14.dp)
+        // One line by default; grows with the text instead of scrolling inside a fixed box.
+        minLines = lines, maxLines = if (lines == 1) 8 else lines + 3, shape = RoundedCornerShape(14.dp)
     )
 }
 

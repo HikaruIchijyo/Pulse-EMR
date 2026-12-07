@@ -6,7 +6,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -21,9 +25,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pulse.emr.data.Accent
+import com.pulse.emr.data.BackupAction
 import com.pulse.emr.data.BackupFrequency
+import com.pulse.emr.data.CustomScore
 import com.pulse.emr.data.DoctorProfile
 import com.pulse.emr.data.Letterhead
+import com.pulse.emr.data.MedicineTemplate
+import com.pulse.emr.data.SymptomTemplate
 import com.pulse.emr.data.ThemeMode
 import com.pulse.emr.ui.Dest
 import com.pulse.emr.ui.PulseViewModel
@@ -47,6 +55,11 @@ private val SETTINGS_GROUPS: List<List<SettingsEntry>> = listOf(
     ),
     listOf(
         SettingsEntry(Icons.Rounded.Calculate, "Clinical scores", "Choose which scores appear in visits", Dest.SettingsScores)
+    ),
+    listOf(
+        SettingsEntry(Icons.Rounded.Medication, "Medicines", "Brand + formula starter list", Dest.SettingsMedicines),
+        SettingsEntry(Icons.Rounded.Sick, "Symptoms", "Categorised symptom list", Dest.SettingsSymptoms),
+        SettingsEntry(Icons.Rounded.DataObject, "Custom scores", "Paste AI-generated JSON", Dest.SettingsCustomScores)
     ),
     listOf(
         SettingsEntry(Icons.Rounded.Info, "About", "Version & data info", Dest.SettingsAbout)
@@ -375,6 +388,30 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
         }
 
         item {
+            PulseCard {
+                Text("Default restore action", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text("Both options stay available above. This picks the one Pulse highlights as the default.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BackupAction.entries.forEach { a ->
+                        FilterChip(
+                            selected = settings.backupDefaultAction == a,
+                            onClick = { vm.setBackupDefaultAction(a) },
+                            label = { Text(a.label) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    settings.backupDefaultAction.hint,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        item {
             PulseCard(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Icon(Icons.Rounded.Info, null, tint = MaterialTheme.colorScheme.secondary)
@@ -464,13 +501,301 @@ fun SettingsScoresScreen(vm: PulseViewModel, onBack: () -> Unit) {
 }
 
 @Composable
+fun SettingsMedicinesScreen(vm: PulseViewModel, onBack: () -> Unit) {
+    val medicines by vm.medicines.collectAsState()
+    var query by remember { mutableStateOf("") }
+    var showNew by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<MedicineTemplate?>(null) }
+    val q = query.trim().lowercase(Locale.getDefault())
+    val filtered = medicines.filter {
+        q.isBlank() || it.name.lowercase(Locale.getDefault()).contains(q) ||
+            it.generic.lowercase(Locale.getDefault()).contains(q)
+    }
+
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            ScreenHeader("Medicines", "${medicines.size} in library", onBack = onBack, trailing = {
+                IconBox(Icons.Rounded.Add, "Add medicine") { showNew = true }
+            })
+        }
+        item {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Search brand or generic name") },
+                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, null) }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp)
+            )
+        }
+        item {
+            PulseCard {
+                Text("These are suggestions while you prescribe. Edits stay on this phone and are included in backups.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        items(filtered, key = { it.id }) { m ->
+            PulseCard(onClick = { editing = m }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(listOf(m.dosageForm, m.name, m.strength).filter { it.isNotBlank() }.joinToString(" "), fontWeight = FontWeight.Medium, maxLines = 2)
+                        if (m.generic.isNotBlank()) {
+                            Text(m.generic, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                        }
+                        val meta = listOf(m.defaultDose, m.defaultFrequency, m.defaultDuration).filter { it.isNotBlank() }.joinToString(" · ")
+                        if (meta.isNotBlank()) Text(meta, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                    IconButton(onClick = { vm.deleteMedicine(m) }) {
+                        Icon(Icons.Rounded.DeleteOutline, "Delete", tint = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+        if (filtered.isEmpty()) {
+            item {
+                PulseCard {
+                    Text(if (q.isBlank()) "No medicines yet. Tap + to add one." else "No medicines match \"$query\".", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+
+    if (showNew) {
+        MedicineEditorDialog(null, onDismiss = { showNew = false }) { vm.saveMedicine(it); showNew = false }
+    }
+    editing?.let { m ->
+        MedicineEditorDialog(m, onDismiss = { editing = null }) { vm.saveMedicine(it); editing = null }
+    }
+}
+
+@Composable
+private fun MedicineEditorDialog(initial: MedicineTemplate?, onDismiss: () -> Unit, onSave: (MedicineTemplate) -> Unit) {
+    var form by remember { mutableStateOf(initial?.dosageForm ?: "Tab") }
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var generic by remember { mutableStateOf(initial?.generic ?: "") }
+    var strength by remember { mutableStateOf(initial?.strength ?: "") }
+    var dose by remember { mutableStateOf(initial?.defaultDose ?: "") }
+    var route by remember { mutableStateOf(initial?.defaultRoute ?: "oral") }
+    var frequency by remember { mutableStateOf(initial?.defaultFrequency ?: "") }
+    var duration by remember { mutableStateOf(initial?.defaultDuration ?: "") }
+    var instruction by remember { mutableStateOf(initial?.defaultInstruction ?: "") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initial == null) "Add medicine" else "Edit medicine") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Tab", "Cap", "Inj", "Syp", "Infusion").forEach { f ->
+                        FilterChip(selected = form == f, onClick = { form = f }, label = { Text(f) })
+                    }
+                }
+                Field("Brand name", name, { name = it })
+                Field("Generic / formula", generic, { generic = it })
+                Field("Strength", strength, { strength = it }, placeholder = "500 mg")
+                Field("Dose", dose, { dose = it }, placeholder = "1 tab / 500 mg")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SmallField("Route", route, { route = it }, Modifier.weight(1f))
+                    SmallField("Frequency", frequency, { frequency = it }, Modifier.weight(1f))
+                }
+                Field("Duration", duration, { duration = it }, placeholder = "5 days")
+                Field("Instruction", instruction, { instruction = it }, placeholder = "After food")
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onSave(
+                        (initial ?: MedicineTemplate()).copy(
+                            dosageForm = form,
+                            name = name.trim(),
+                            generic = generic.trim(),
+                            strength = strength.trim(),
+                            defaultDose = dose.trim(),
+                            defaultRoute = route.trim(),
+                            defaultFrequency = frequency.trim(),
+                            defaultDuration = duration.trim(),
+                            defaultInstruction = instruction.trim()
+                        )
+                    )
+                },
+                enabled = name.isNotBlank()
+            ) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+fun SettingsSymptomsScreen(vm: PulseViewModel, onBack: () -> Unit) {
+    val symptoms by vm.symptoms.collectAsState()
+    var query by remember { mutableStateOf("") }
+    var newName by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("General") }
+    val categories = remember(symptoms) { listOf("General") + symptoms.map { it.category }.filter { it != "General" }.distinct().sorted() }
+    val q = query.trim().lowercase(Locale.getDefault())
+    val filtered = symptoms.filter { q.isBlank() || it.name.lowercase(Locale.getDefault()).contains(q) }
+    val grouped = filtered.groupBy { it.category }.toSortedMap()
+
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { ScreenHeader("Symptoms", "${symptoms.size} in library", onBack = onBack) }
+        item {
+            PulseCard {
+                Text("Add a symptom", fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Field("Symptom", newName, { newName = it }, Modifier.weight(1f))
+                    Button(
+                        onClick = {
+                            if (newName.isNotBlank()) { vm.saveSymptom(newName, category); newName = "" }
+                        },
+                        enabled = newName.isNotBlank(),
+                        modifier = Modifier.padding(top = 6.dp)
+                    ) { Text("Add") }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    categories.forEach { c ->
+                        FilterChip(selected = category == c, onClick = { category = c }, label = { Text(c) })
+                    }
+                }
+            }
+        }
+        item {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Search symptoms") },
+                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, null) }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp)
+            )
+        }
+        if (grouped.isEmpty()) {
+            item { PulseCard { Text("No symptoms match \"$query\".", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+        }
+        grouped.forEach { (cat, list) ->
+            item { SectionHeader(cat) }
+            items(list, key = { it.id }) { s ->
+                PulseCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(s.name, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                        IconButton(onClick = { vm.deleteSymptom(s) }) {
+                            Icon(Icons.Rounded.DeleteOutline, "Delete", tint = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val SAMPLE_SCORE_JSON = """{
+  "key": "my_score",
+  "title": "My score",
+  "subtitle": "Optional hint shown while choosing",
+  "criteria": [
+    {"label": "Fever", "points": 1},
+    {"label": "Hypotension", "points": 2}
+  ],
+  "bands": [
+    {"min": 0, "max": 1, "label": "Low risk"},
+    {"min": 2, "max": 3, "label": "High risk"}
+  ]
+}"""
+
+@Composable
+fun SettingsCustomScoresScreen(vm: PulseViewModel, onBack: () -> Unit) {
+    val scores by vm.customScores.collectAsState()
+    var json by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<String?>(null) }
+    var ok by remember { mutableStateOf(true) }
+    var showSample by remember { mutableStateOf(false) }
+
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { ScreenHeader("Custom scores", "${scores.size} imported", onBack = onBack) }
+        item {
+            PulseCard {
+                Text("Paste JSON", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text("Generate it with any AI and paste below. Only the criteria lines are printed; bands are for your own reference inside Pulse.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = json,
+                    onValueChange = { json = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Score JSON") },
+                    placeholder = { Text(SAMPLE_SCORE_JSON) },
+                    minLines = 6,
+                    maxLines = 14,
+                    shape = RoundedCornerShape(14.dp)
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            val parsed = parseCustomScoreJson(json)
+                            if (parsed == null) {
+                                ok = false
+                                message = "That JSON is not usable. It needs a key and at least one criterion with a label."
+                            } else {
+                                vm.saveCustomScore(parsed) { saved ->
+                                    ok = saved
+                                    message = if (saved) "Saved \"${parsed.title}\"." else "Could not save this score."
+                                    if (saved) json = ""
+                                }
+                            }
+                        },
+                        enabled = json.isNotBlank(),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Import") }
+                    OutlinedButton(onClick = { showSample = !showSample }) { Text(if (showSample) "Hide example" else "Example") }
+                }
+                if (showSample) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(SAMPLE_SCORE_JSON, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                message?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, fontSize = 12.sp, color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+        items(scores, key = { it.id }) { s ->
+            PulseCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(s.title, fontWeight = FontWeight.Medium, maxLines = 1)
+                        if (s.subtitle.isNotBlank()) Text(s.subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        Text("${parseCriteria(s.criteriaJson).size} criteria · key: ${s.key}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                    IconButton(onClick = { vm.deleteCustomScore(s) }) {
+                        Icon(Icons.Rounded.DeleteOutline, "Delete", tint = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+        if (scores.isEmpty()) {
+            item { PulseCard { Text("No custom scores yet. Paste one above.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+        }
+    }
+}
+
+@Composable
 fun SettingsAboutScreen(onBack: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { ScreenHeader("About", "Pulse EMR", onBack = onBack) }
         item {
             PulseCard {
                 Text("Pulse EMR", fontWeight = FontWeight.SemiBold)
-                Text("Version 0.1.2 · Offline-first electronic medical record", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Version 0.1.4 · Offline-first electronic medical record", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(10.dp))
                 Text("• Data stored locally on this device (Room DB)\n• No data leaves device unless Google Drive sync is enabled\n• PHC-recommended prescription letterhead\n• Built with Kotlin + Jetpack Compose", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 18.sp)
             }
