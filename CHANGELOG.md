@@ -6,6 +6,13 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-07
+
+### Fixed
+
+- **Suggestion dropdown size** — suggestion menus are compact (capped width, tighter padding) instead of full-width.
+- **No duplicate suggestions** — suggestions are deduped by name (case-insensitive) in both medicine and symptom suggestion lists.
+
 ## [0.1.6] - 2026-12-07
 
 ### Changed

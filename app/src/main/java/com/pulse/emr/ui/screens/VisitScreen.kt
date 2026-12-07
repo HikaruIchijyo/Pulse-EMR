@@ -576,7 +576,7 @@ fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultFo
                     val n = it.name.lowercase(Locale.getDefault())
                     val g = it.generic.lowercase(Locale.getDefault())
                     n.contains(q) || (g.isNotBlank() && g.contains(q)) || q.contains(n)
-                }.take(6)
+                }.distinctBy { it.name.lowercase(Locale.getDefault()) }.take(5)
                 val exact = matches.any { it.name.equals(name.trim(), true) }
                 if (q.length >= 2 && matches.isNotEmpty() && !exact) {
                     item {
@@ -625,17 +625,22 @@ private data class SuggestionItem(val label: String, val supporting: String = ""
 
 @Composable
 private fun SuggestionMenuCard(title: String, items: List<SuggestionItem>) {
-    ElevatedCard(shape = RoundedCornerShape(16.dp), colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-            Text(title, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
-            items.forEachIndexed { i, item ->
+    ElevatedCard(
+        modifier = Modifier.widthIn(min = 180.dp, max = 320.dp),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+    ) {
+        val list = items.distinctBy { it.label.lowercase(Locale.getDefault()) }
+        Column(Modifier.padding(vertical = 2.dp)) {
+            Text(title, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+            list.forEachIndexed { i, item ->
                 Column(
-                    Modifier.fillMaxWidth().clickable { item.onPick() }.padding(horizontal = 14.dp, vertical = 10.dp)
+                    Modifier.fillMaxWidth().clickable { item.onPick() }.padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text(item.label, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                    if (item.supporting.isNotBlank()) Text(item.supporting, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    if (item.supporting.isNotBlank()) Text(item.supporting, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
-                if (i != items.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                if (i != list.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             }
         }
     }
@@ -658,7 +663,7 @@ private fun SymptomSuggestionRow(query: String, symptoms: List<SymptomTemplate>,
     val matches = symptoms.filter {
         val n = it.name.lowercase(Locale.getDefault())
         n.startsWith(q) || n.contains(q) || q.contains(n)
-    }.take(6)
+    }.distinctBy { it.name.lowercase(Locale.getDefault()) }.take(5)
     val exact = matches.any { it.name.equals(q, true) }
     if (matches.isEmpty() || exact) return
     SuggestionMenuCard(
