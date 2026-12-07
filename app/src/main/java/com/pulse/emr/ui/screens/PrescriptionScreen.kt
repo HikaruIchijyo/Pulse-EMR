@@ -116,7 +116,7 @@ fun PrescriptionScreen(vm: PulseViewModel, visitId: Long, onBack: () -> Unit) {
                         shape = RoundedCornerShape(12.dp),
                         singleLine = true
                     )
-                    ExposedDropdownMenu(expanded = letterheadMenu, onDismissRequest = { letterheadMenu = false }) {
+                    ExposedDropdownMenu(expanded = letterheadMenu, onDismissRequest = { letterheadMenu = false }, shape = RoundedCornerShape(16.dp)) {
                         Letterhead.entries.forEach { l ->
                             DropdownMenuItem(text = { Text(letterheadLabel(l)) }, onClick = { vm.setLetterhead(l); letterheadMenu = false })
                         }
@@ -225,11 +225,11 @@ fun PrescriptionRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", de
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ExposedDropdownMenuBox(expanded = formMenu, onExpandedChange = { formMenu = !formMenu }, modifier = Modifier.weight(1f)) {
                         OutlinedTextField(value = form, onValueChange = {}, readOnly = true, label = { Text("Type / Form") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(formMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true)
-                        ExposedDropdownMenu(expanded = formMenu, onDismissRequest = { formMenu = false }) { forms.forEach { f -> DropdownMenuItem(text = { Text(f) }, onClick = { form = f; formMenu = false }) } }
+                        ExposedDropdownMenu(expanded = formMenu, onDismissRequest = { formMenu = false }, shape = RoundedCornerShape(16.dp)) { forms.forEach { f -> DropdownMenuItem(text = { Text(f) }, onClick = { form = f; formMenu = false }) } }
                     }
                     ExposedDropdownMenuBox(expanded = routeMenu, onExpandedChange = { routeMenu = !routeMenu }, modifier = Modifier.weight(1f)) {
                         OutlinedTextField(value = route, onValueChange = {}, readOnly = true, label = { Text("Route") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(routeMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true)
-                        ExposedDropdownMenu(expanded = routeMenu, onDismissRequest = { routeMenu = false }) { routes.forEach { r -> DropdownMenuItem(text = { Text(r) }, onClick = { route = r; routeMenu = false }) } }
+                        ExposedDropdownMenu(expanded = routeMenu, onDismissRequest = { routeMenu = false }, shape = RoundedCornerShape(16.dp)) { routes.forEach { r -> DropdownMenuItem(text = { Text(r) }, onClick = { route = r; routeMenu = false }) } }
                     }
                 }
             }
@@ -239,7 +239,7 @@ fun PrescriptionRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", de
                 item {
                     ExposedDropdownMenuBox(expanded = fluidMenu, onExpandedChange = { fluidMenu = !fluidMenu }) {
                         OutlinedTextField(value = fluid, onValueChange = { fluid = it }, label = { Text("Fluid (optional)") }, placeholder = { Text("100ml Normal saline") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(fluidMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true)
-                        ExposedDropdownMenu(expanded = fluidMenu, onDismissRequest = { fluidMenu = false }) { fluids.forEach { f -> DropdownMenuItem(text = { Text(f) }, onClick = { fluid = f; fluidMenu = false }) } }
+                        ExposedDropdownMenu(expanded = fluidMenu, onDismissRequest = { fluidMenu = false }, shape = RoundedCornerShape(16.dp)) { fluids.forEach { f -> DropdownMenuItem(text = { Text(f) }, onClick = { fluid = f; fluidMenu = false }) } }
                     }
                 }
                 item { SmallField("Duration / timing", duration, { duration = it }, Modifier.fillMaxWidth(), "stat / once / 3 days") }

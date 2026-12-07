@@ -1,6 +1,7 @@
 package com.pulse.emr.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -251,7 +252,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
                         modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true,
                         label = { Text("Template") }
                     )
-                    ExposedDropdownMenu(expanded = templateMenu, onDismissRequest = { templateMenu = false }) {
+                    ExposedDropdownMenu(expanded = templateMenu, onDismissRequest = { templateMenu = false }, shape = RoundedCornerShape(16.dp)) {
                         HISTORY_TEMPLATES.forEach { t ->
                             DropdownMenuItem(text = { Text(t.name) }, onClick = { selectedTemplate = t.name; templateMenu = false })
                         }
@@ -560,11 +561,11 @@ fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultFo
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ExposedDropdownMenuBox(expanded = formMenu, onExpandedChange = { formMenu = !formMenu }, modifier = Modifier.weight(1f)) {
                         OutlinedTextField(value = form, onValueChange = {}, readOnly = true, label = { Text("Type / Form") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(formMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true)
-                        ExposedDropdownMenu(expanded = formMenu, onDismissRequest = { formMenu = false }) { forms.forEach { f -> DropdownMenuItem(text = { Text(f) }, onClick = { form = f; formMenu = false }) } }
+                        ExposedDropdownMenu(expanded = formMenu, onDismissRequest = { formMenu = false }, shape = RoundedCornerShape(16.dp)) { forms.forEach { f -> DropdownMenuItem(text = { Text(f) }, onClick = { form = f; formMenu = false }) } }
                     }
                     ExposedDropdownMenuBox(expanded = routeMenu, onExpandedChange = { routeMenu = !routeMenu }, modifier = Modifier.weight(1f)) {
                         OutlinedTextField(value = route, onValueChange = {}, readOnly = true, label = { Text("Route") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(routeMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true)
-                        ExposedDropdownMenu(expanded = routeMenu, onDismissRequest = { routeMenu = false }) { routes.forEach { r -> DropdownMenuItem(text = { Text(r) }, onClick = { route = r; routeMenu = false }) } }
+                        ExposedDropdownMenu(expanded = routeMenu, onDismissRequest = { routeMenu = false }, shape = RoundedCornerShape(16.dp)) { routes.forEach { r -> DropdownMenuItem(text = { Text(r) }, onClick = { route = r; routeMenu = false }) } }
                     }
                 }
             }
@@ -574,30 +575,27 @@ fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultFo
                 val matches = medicines.filter {
                     it.name.lowercase(Locale.getDefault()).contains(q) ||
                         (it.generic.isNotBlank() && it.generic.lowercase(Locale.getDefault()).contains(q))
-                }.take(8)
-                if (matches.isNotEmpty()) {
+                }.take(6)
+                val exact = matches.size == 1 && matches.first().name.equals(name.trim(), true)
+                if (matches.isNotEmpty() && !exact) {
                     item {
-                        Column {
-                            Text("Suggestions", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.height(4.dp))
-                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                matches.forEach { m ->
-                                    AssistChip(
-                                        onClick = {
-                                            form = m.dosageForm
-                                            name = m.name
-                                            strength = m.strength
-                                            dose = m.defaultDose
-                                            route = m.defaultRoute
-                                            freq = m.defaultFrequency
-                                            duration = m.defaultDuration
-                                            instr = m.defaultInstruction
-                                        },
-                                        label = { Text(if (m.generic.isBlank()) m.name else "${m.name} · ${m.generic}", fontSize = 12.sp) }
-                                    )
+                        SuggestionMenuCard(
+                            title = "Suggestions",
+                            items = matches.map { m ->
+                                val label = listOf(m.dosageForm, m.name, m.strength).filter { it.isNotBlank() }.joinToString(" ")
+                                val sub = m.generic.ifBlank { listOf(m.defaultDose, m.defaultFrequency).filter { it.isNotBlank() }.joinToString(" · ") }
+                                SuggestionItem(label = label, supporting = sub) {
+                                    form = m.dosageForm
+                                    name = m.name
+                                    strength = m.strength
+                                    dose = m.defaultDose
+                                    route = m.defaultRoute
+                                    freq = m.defaultFrequency
+                                    duration = m.defaultDuration
+                                    instr = m.defaultInstruction
                                 }
                             }
-                        }
+                        )
                     }
                 }
             }
@@ -606,7 +604,7 @@ fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultFo
                 item {
                     ExposedDropdownMenuBox(expanded = fluidMenu, onExpandedChange = { fluidMenu = !fluidMenu }) {
                         OutlinedTextField(value = fluid, onValueChange = { fluid = it }, label = { Text("Fluid (optional)") }, placeholder = { Text("100ml Normal saline") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(fluidMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true)
-                        ExposedDropdownMenu(expanded = fluidMenu, onDismissRequest = { fluidMenu = false }) { fluids.forEach { f -> DropdownMenuItem(text = { Text(f) }, onClick = { fluid = f; fluidMenu = false }) } }
+                        ExposedDropdownMenu(expanded = fluidMenu, onDismissRequest = { fluidMenu = false }, shape = RoundedCornerShape(16.dp)) { fluids.forEach { f -> DropdownMenuItem(text = { Text(f) }, onClick = { fluid = f; fluidMenu = false }) } }
                     }
                 }
                 item { SmallField("Duration / timing", duration, { duration = it }, Modifier.fillMaxWidth(), "stat / once / 3 days") }
@@ -622,6 +620,26 @@ fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultFo
         }
     }
 }
+private data class SuggestionItem(val label: String, val supporting: String = "", val onPick: () -> Unit)
+
+@Composable
+private fun SuggestionMenuCard(title: String, items: List<SuggestionItem>) {
+    ElevatedCard(shape = RoundedCornerShape(16.dp), colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Text(title, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+            items.forEachIndexed { i, item ->
+                Column(
+                    Modifier.fillMaxWidth().clickable { item.onPick() }.padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    Text(item.label, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    if (item.supporting.isNotBlank()) Text(item.supporting, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+                if (i != items.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            }
+        }
+    }
+}
+
 @Composable
 private fun SymptomSuggestionRow(query: String, symptoms: List<SymptomTemplate>, onPick: (SymptomTemplate) -> Unit) {
     val q = query.trim().lowercase(Locale.getDefault())
@@ -629,13 +647,13 @@ private fun SymptomSuggestionRow(query: String, symptoms: List<SymptomTemplate>,
     val matches = symptoms.filter {
         val n = it.name.lowercase(Locale.getDefault())
         n.contains(q) || q.contains(n)
-    }.take(8)
-    if (matches.isEmpty()) return
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        matches.forEach { s ->
-            AssistChip(onClick = { onPick(s) }, label = { Text(s.name, fontSize = 12.sp, maxLines = 1) })
-        }
-    }
+    }.take(6)
+    val exact = matches.size == 1 && matches.first().name.equals(q, true)
+    if (matches.isEmpty() || exact) return
+    SuggestionMenuCard(
+        title = "Suggestions",
+        items = matches.map { s -> SuggestionItem(s.name, s.category) { onPick(s) } }
+    )
 }
 
 private val INVESTIGATION_GROUPS: List<Pair<String, List<String>>> = listOf(
@@ -689,9 +707,22 @@ private fun InvestigationPickerSheet(onDismiss: () -> Unit, onAdd: (List<String>
             }
             if (q.isBlank()) {
                 item {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        INVESTIGATION_GROUPS.forEach { (name, _) ->
-                            FilterChip(selected = category == name, onClick = { category = name }, label = { Text(name) })
+                    var catMenu by remember { mutableStateOf(false) }
+                    ExposedDropdownMenuBox(expanded = catMenu, onExpandedChange = { catMenu = !catMenu }) {
+                        OutlinedTextField(
+                            value = category,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Category") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(catMenu) },
+                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            singleLine = true
+                        )
+                        ExposedDropdownMenu(expanded = catMenu, onDismissRequest = { catMenu = false }, shape = RoundedCornerShape(16.dp)) {
+                            INVESTIGATION_GROUPS.forEach { (name, _) ->
+                                DropdownMenuItem(text = { Text(name) }, onClick = { category = name; catMenu = false })
+                            }
                         }
                     }
                 }
