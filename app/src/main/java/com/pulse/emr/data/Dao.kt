@@ -1,0 +1,98 @@
+package com.pulse.emr.data
+
+import androidx.room.*
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface PatientDao {
+    @Query("SELECT * FROM patients ORDER BY updatedAt DESC")
+    fun observeAll(): Flow<List<Patient>>
+
+    @Query("SELECT * FROM patients WHERE name LIKE '%' || :q || '%' OR phone LIKE '%' || :q || '%' OR patientId LIKE '%' || :q || '%' ORDER BY updatedAt DESC")
+    fun search(q: String): Flow<List<Patient>>
+
+    @Query("SELECT * FROM patients WHERE id = :id")
+    fun observe(id: Long): Flow<Patient?>
+
+    @Query("SELECT * FROM patients WHERE id = :id")
+    suspend fun get(id: Long): Patient?
+
+    @Insert suspend fun insert(p: Patient): Long
+    @Update suspend fun update(p: Patient)
+    @Delete suspend fun delete(p: Patient)
+
+    @Query("SELECT COUNT(*) FROM patients")
+    suspend fun count(): Int
+
+    @Query("SELECT * FROM patients ORDER BY updatedAt DESC LIMIT :limit")
+    fun recent(limit: Int): Flow<List<Patient>>
+}
+
+@Dao
+interface VisitDao {
+    @Transaction
+    @Query("SELECT * FROM visits ORDER BY visitDate DESC")
+    fun observeAllWithPatient(): Flow<List<VisitWithPatient>>
+
+    @Transaction
+    @Query("SELECT * FROM visits WHERE patientIdFk = :patientId ORDER BY visitDate DESC")
+    fun observeForPatient(patientId: Long): Flow<List<VisitWithPatient>>
+
+    @Query("SELECT * FROM visits WHERE id = :id")
+    suspend fun get(id: Long): Visit?
+
+    @Query("SELECT COUNT(*) FROM visits WHERE patientIdFk = :patientId")
+    suspend fun countForPatient(patientId: Long): Int
+
+    @Insert suspend fun insert(v: Visit): Long
+    @Update suspend fun update(v: Visit)
+    @Delete suspend fun delete(v: Visit)
+
+    @Query("SELECT * FROM visits WHERE followUpDate IS NOT NULL AND followUpStatus != 'done' ORDER BY followUpDate ASC")
+    fun observeFollowUps(): Flow<List<Visit>>
+
+    @Query("SELECT COUNT(*) FROM visits WHERE date(visitDate/1000,'unixepoch','localtime') = date('now','localtime')")
+    fun observeTodayCount(): Flow<Int>
+}
+
+@Dao
+interface PrescriptionDao {
+    @Insert suspend fun insert(p: Prescription): Long
+    @Update suspend fun update(p: Prescription)
+    @Query("SELECT * FROM prescriptions WHERE visitId = :visitId LIMIT 1")
+    suspend fun forVisit(visitId: Long): Prescription?
+
+    @Query("SELECT * FROM prescriptions WHERE id = :id")
+    suspend fun get(id: Long): Prescription?
+
+    @Transaction
+    @Query("SELECT * FROM prescriptions WHERE id = :id")
+    fun observeWithItems(id: Long): Flow<PrescriptionWithItems?>
+
+    @Transaction
+    @Query("SELECT * FROM prescriptions WHERE visitId = :visitId LIMIT 1")
+    fun observeForVisitWithItems(visitId: Long): Flow<PrescriptionWithItems?>
+
+    @Query("SELECT COUNT(*) FROM prescriptions")
+    suspend fun count(): Int
+}
+
+@Dao
+interface RxDao {
+    @Insert suspend fun insert(item: RxItem): Long
+    @Insert suspend fun insertAll(items: List<RxItem>)
+    @Update suspend fun update(item: RxItem)
+    @Delete suspend fun delete(item: RxItem)
+    @Query("DELETE FROM rx_items WHERE prescriptionId = :prescriptionId")
+    suspend fun deleteForPrescription(prescriptionId: Long)
+    @Query("SELECT * FROM rx_items WHERE prescriptionId = :prescriptionId")
+    suspend fun forPrescription(prescriptionId: Long): List<RxItem>
+}
+
+@Dao
+interface MedicineDao {
+    @Query("SELECT * FROM medicine_templates ORDER BY name ASC")
+    fun observeAll(): Flow<List<MedicineTemplate>>
+    @Insert suspend fun insert(m: MedicineTemplate): Long
+    @Delete suspend fun delete(m: MedicineTemplate)
+}

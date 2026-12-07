@@ -1,0 +1,228 @@
+package com.pulse.emr
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PersonAddAlt1
+import androidx.compose.material.icons.rounded.PersonSearch
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.pulse.emr.ui.Dest
+import com.pulse.emr.ui.PulseViewModel
+import com.pulse.emr.ui.components.FloatingNavBar
+import com.pulse.emr.ui.components.ListRow
+import com.pulse.emr.ui.components.initials
+import com.pulse.emr.ui.screens.*
+import com.pulse.emr.ui.theme.PulseTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val app = application as PulseApp
+        setContent {
+            val vm: PulseViewModel = viewModel(factory = PulseViewModel.factory(app.repository, app.settings))
+            val settings by vm.settingsState.collectAsState()
+            PulseTheme(settings.themeMode, settings.accent) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    PulseNav(vm)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PulseNav(vm: PulseViewModel) {
+    val nav = rememberNavController()
+    val backStack by nav.currentBackStackEntryAsState()
+    val route = backStack?.destination?.route ?: Dest.Home.route
+
+    val currentDest: Dest = when {
+        route.startsWith("patient/") -> Dest.PatientDetail
+        route.startsWith("visit") -> Dest.Visit
+        route.startsWith("prescription/") -> Dest.Prescription
+        route == Dest.Patients.route -> Dest.Patients
+        route == Dest.Schedule.route -> Dest.Schedule
+        route == Dest.Settings.route -> Dest.Settings
+        route == Dest.SettingsAppearance.route -> Dest.SettingsAppearance
+        route == Dest.SettingsProfile.route -> Dest.SettingsProfile
+        route == Dest.SettingsLetterhead.route -> Dest.SettingsLetterhead
+        route == Dest.SettingsBackup.route -> Dest.SettingsBackup
+        route == Dest.SettingsAbout.route -> Dest.SettingsAbout
+        else -> Dest.Home
+    }
+
+    val showBar = currentDest in listOf(
+        Dest.Home, Dest.Patients, Dest.Schedule, Dest.Settings, Dest.PatientDetail,
+        Dest.SettingsAppearance, Dest.SettingsProfile, Dest.SettingsLetterhead, Dest.SettingsBackup, Dest.SettingsAbout
+    )
+
+    var activeSheet by remember { mutableStateOf<String?>(null) } // null | "chooser" | "existing" | "newPatient"
+    fun closeAllSheets() { activeSheet = null }
+
+    Box(Modifier.fillMaxSize()) {
+        NavHost(navController = nav, startDestination = Dest.Home.route, modifier = Modifier.fillMaxSize()) {
+            composable(Dest.Home.route) {
+                HomeScreen(vm,
+                    onNewVisit = { activeSheet = "chooser" },
+                    onPatients = { nav.navigate(Dest.Patients.route) { launchSingleTop = true } },
+                    onSchedule = { nav.navigate(Dest.Schedule.route) { launchSingleTop = true } },
+                    onOpenPatient = { nav.navigate(Dest.PatientDetail.of(it)) },
+                    onOpenVisit = { nav.navigate(Dest.Visit.edit(it)) }
+                )
+            }
+            composable(Dest.Patients.route) {
+                PatientsScreen(vm, onOpen = { nav.navigate(Dest.PatientDetail.of(it)) }, onNewPatient = { activeSheet = "newPatient" })
+            }
+            composable(
+                Dest.PatientDetail.route,
+                arguments = listOf(navArgument("id") { type = NavType.LongType })
+            ) { e ->
+                val id = e.arguments?.getLong("id") ?: 0L
+                PatientDetailScreen(vm, id,
+                    onBack = { nav.popBackStack() },
+                    onNewVisit = { pid -> nav.navigate(Dest.Visit.newFor(pid)) },
+                    onOpenVisit = { vid -> nav.navigate(Dest.Visit.edit(vid)) }
+                )
+            }
+            composable(Dest.Schedule.route) {
+                ScheduleScreen(vm, onOpenVisit = { nav.navigate(Dest.Visit.edit(it)) })
+            }
+            composable(
+                Dest.Visit.route,
+                arguments = listOf(
+                    navArgument("patientId") { type = NavType.LongType; defaultValue = 0L },
+                    navArgument("visitId") { type = NavType.LongType; defaultValue = 0L }
+                )
+            ) { e ->
+                val pid = e.arguments?.getLong("patientId") ?: 0L
+                val vid = e.arguments?.getLong("visitId") ?: 0L
+                VisitScreen(vm, pid, vid,
+                    onBack = { nav.popBackStack() },
+                    onOpenPrescription = { visitId -> nav.navigate(Dest.Prescription.of(visitId)) }
+                )
+            }
+            composable(
+                Dest.Prescription.route,
+                arguments = listOf(navArgument("visitId") { type = NavType.LongType })
+            ) { e ->
+                val vid = e.arguments?.getLong("visitId") ?: 0L
+                PrescriptionScreen(vm, vid, onBack = { nav.popBackStack() })
+            }
+            composable(Dest.Settings.route) { SettingsHomeScreen(onOpen = { nav.navigate(it.route) }) }
+            composable(Dest.SettingsAppearance.route) { SettingsAppearanceScreen(vm, onBack = { nav.popBackStack() }) }
+            composable(Dest.SettingsProfile.route) { SettingsProfileScreen(vm, onBack = { nav.popBackStack() }) }
+            composable(Dest.SettingsLetterhead.route) { SettingsLetterheadScreen(vm, onBack = { nav.popBackStack() }) }
+            composable(Dest.SettingsBackup.route) { SettingsBackupScreen(onBack = { nav.popBackStack() }) }
+            composable(Dest.SettingsAbout.route) { SettingsAboutScreen(onBack = { nav.popBackStack() }) }
+            composable(Dest.Scoring.route) { ScoringScreen(onBack = { nav.popBackStack() }) }
+        }
+
+        if (showBar) {
+            FloatingNavBar(
+                current = currentDest,
+                onSelect = { dest ->
+                    nav.navigate(dest.route) {
+                        popUpTo(Dest.Home.route) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+                onNewVisit = { activeSheet = "chooser" },
+                modifier = Modifier.align(Alignment.BottomCenter),
+                filledStyle = settings.filledNav
+            )
+        }
+    }
+
+    if (activeSheet == "chooser") {
+        ModalBottomSheet(onDismissRequest = { closeAllSheets() }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("New visit", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text("Create a patient profile first, or select an existing patient.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    NewChoiceCard("New patient", "Register first", Icons.Rounded.PersonAddAlt1, Modifier.weight(1f)) { activeSheet = "newPatient" }
+                    NewChoiceCard("Existing", "Search patient", Icons.Rounded.PersonSearch, Modifier.weight(1f)) { activeSheet = "existing" }
+                }
+            }
+        }
+    }
+
+    if (activeSheet == "existing") {
+        ExistingPatientPicker(vm, onDismiss = { closeAllSheets() }, onPick = { pid ->
+            closeAllSheets()
+            nav.navigate(Dest.Visit.newFor(pid)) { launchSingleTop = true }
+        }, onCreateNew = { activeSheet = "newPatient" })
+    }
+
+    if (activeSheet == "newPatient") {
+        AddPatientSheet(onDismiss = { closeAllSheets() }, onSave = { p ->
+            vm.savePatient(p) { id ->
+                closeAllSheets()
+                nav.navigate(Dest.Visit.newFor(id)) { launchSingleTop = true }
+            }
+        })
+    }
+}
+
+@Composable
+private fun NewChoiceCard(title: String, body: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Surface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(20.dp), color = c.surfaceContainer, border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant)) {
+        Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.Start) {
+            Box(Modifier.size(44.dp).padding(0.dp), contentAlignment = Alignment.Center) {
+                Surface(shape = RoundedCornerShape(14.dp), color = c.primaryContainer) {
+                    Icon(icon, null, tint = c.primary, modifier = Modifier.padding(10.dp))
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Text(body, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExistingPatientPicker(vm: PulseViewModel, onDismiss: () -> Unit, onPick: (Long) -> Unit, onCreateNew: () -> Unit) {
+    val q by vm.query.collectAsState()
+    val patients by vm.searchResults.collectAsState()
+    LaunchedEffect(Unit) { vm.setQuery("") }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
+            Text("Select existing patient", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(value = q, onValueChange = { vm.setQuery(it) }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Search name, phone, ID") }, singleLine = true, shape = RoundedCornerShape(14.dp))
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = onCreateNew) { Icon(Icons.Rounded.PersonAddAlt1, null); Spacer(Modifier.width(6.dp)); Text("Create new patient instead") }
+            LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                items(patients, key = { it.id }) { p ->
+                    ListRow(initials(p.name), p.name, "${p.patientId} · ${p.phone.ifBlank { p.age.ifBlank { "No details" } }}", onClick = { onPick(p.id) })
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+                if (patients.isEmpty()) {
+                    item { Text("No patients found.", modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+            }
+        }
+    }
+}
