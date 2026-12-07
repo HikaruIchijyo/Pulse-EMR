@@ -36,7 +36,8 @@ data class HomeUiState(
     val nextVisit: String? = null,    // e.g. "Saima Bibi, 11:15 am"
     val due: List<DueFollowUp> = emptyList(),
     val recent: List<RecentPatient> = emptyList(),
-    val lastBackup: String? = null    // e.g. "Today, 1:30 am"
+    val lastBackup: String? = null,   // e.g. "Today, 1:30 am"
+    val driveConnected: Boolean = false
 )
 
 @Composable
@@ -75,11 +76,20 @@ fun HomeScreen(
         }
         item { SectionTitle("Recent patients", "See all", onPatients) }
         items(state.recent, key = { it.id }) { PatientRow(it, { onOpenPatient(it.id) }, { onCall(it.phone) }) }
-        state.lastBackup?.let {
-            item {
-                InfoCard(Icons.Rounded.CloudDone, "Backed up on this phone", it, Color(0xFF4ADE80),
-                    trailing = { TextButton(onBackup) { Text("Back up now") } })
+        item {
+            val subtitle = when {
+                state.lastBackup != null && state.driveConnected -> "${state.lastBackup} • Google Drive connected"
+                state.lastBackup != null -> state.lastBackup
+                state.driveConnected -> "Google Drive connected"
+                else -> "No backup yet. Tap to set up backup or Google Drive sync."
             }
+            InfoCard(
+                Icons.Rounded.CloudDone,
+                if (state.lastBackup != null) "Backed up on this phone" else "Backup & Google Drive sync",
+                subtitle,
+                Color(0xFF4ADE80),
+                trailing = { TextButton(onBackup) { Text(if (state.lastBackup != null) "Backup / Sync" else "Set up") } }
+            )
         }
     }
 }

@@ -175,7 +175,8 @@ fun PulseNav(vm: PulseViewModel, filledNav: Boolean = true, startDestination: De
                     nextVisit = nextVisit,
                     due = due,
                     recent = recent,
-                    lastBackup = lastBackup
+                    lastBackup = lastBackup,
+                    driveConnected = appSettingsState.value.driveAccessToken.isNotBlank()
                 )
                 HomeScreen(homeState,
                     onNewVisit = { activeSheet = "chooser" },

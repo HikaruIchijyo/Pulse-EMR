@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.11
+
+- Onboarding: qualification and specialization now open a picker (MBBS, FCPS, common options) with option to type custom value; keyboard no longer hides lower fields.
+- Prescription/PDF: missing doctor/clinic fields (specialization, PHC Reg, PHC RL, etc.) are hidden instead of showing placeholders.
+- Modern Card prescription template color updated to teal.
+- Settings: added Google Drive sync section (save token, two-way Sync now, Upload, Download & merge) under Backup & Google Drive sync.
+- Home: backup card shows Google Drive sync status and links to backup/sync settings.
+
 All notable changes to **Pulse EMR** are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/).

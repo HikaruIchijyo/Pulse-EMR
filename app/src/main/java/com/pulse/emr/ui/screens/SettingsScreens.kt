@@ -52,7 +52,7 @@ private val SETTINGS_GROUPS: List<SettingsGroup> = listOf(
         SettingsEntry(Icons.Rounded.Description, "Prescription letterhead", "PHC format & templates", Dest.SettingsLetterhead)
     )),
     SettingsGroup("Data & security", listOf(
-        SettingsEntry(Icons.Rounded.Backup, "Backup & restore", "Encrypted local backups", Dest.SettingsBackup),
+        SettingsEntry(Icons.Rounded.Backup, "Backup & Google Drive sync", "Local backups and Google Drive sync", Dest.SettingsBackup),
         SettingsEntry(Icons.Rounded.Lock, "Privacy & security", "App lock and data safety", Dest.SettingsPrivacy),
         SettingsEntry(Icons.Rounded.Palette, "Appearance", "Theme, AMOLED & accent color", Dest.SettingsAppearance)
     )),
@@ -200,20 +200,26 @@ fun SettingsLetterheadScreen(vm: PulseViewModel, onBack: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsProfileScreen(vm: PulseViewModel, onBack: () -> Unit) {
     val settings by vm.settingsState.collectAsState()
     var profile by remember(settings.profile) { mutableStateOf(settings.profile) }
     var saved by remember { mutableStateOf(false) }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    var showQualPicker by remember { mutableStateOf(false) }
+    var showSpecPicker by remember { mutableStateOf(false) }
+    val qualifications = listOf("MBBS", "BDS", "FCPS", "MCPS", "MD", "MS", "MRCP", "FRCS", "DPT", "Pharm-D", "DNB", "MPH", "MPhil", "PhD", "Diploma")
+    val specializations = listOf("General Physician", "General Surgeon", "Pediatrician", "Gynecologist / Obs", "Cardiologist", "Dermatologist", "Orthopedic Surgeon", "ENT Specialist", "Neurologist", "Psychiatrist", "Ophthalmologist", "Urologist", "Gastroenterologist", "Pulmonologist", "Endocrinologist", "Nephrologist", "Anesthesiologist", "Radiologist", "Pathologist", "Family Medicine")
+
+    LazyColumn(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { ScreenHeader("Doctor & clinic", "Used on prescriptions", onBack = onBack) }
         item {
             PulseCard {
                 Field("Doctor name", profile.doctorName, { profile = profile.copy(doctorName = it); saved = false })
                 Spacer(Modifier.height(8.dp))
-                Field("Qualification", profile.qualification, { profile = profile.copy(qualification = it); saved = false })
+                PickerField("Qualification", profile.qualification, "e.g. MBBS, FCPS") { showQualPicker = true }
                 Spacer(Modifier.height(8.dp))
-                Field("Specialization", profile.specialization, { profile = profile.copy(specialization = it); saved = false })
+                PickerField("Specialization", profile.specialization, "e.g. General Physician") { showSpecPicker = true }
                 Spacer(Modifier.height(8.dp))
                 Field("PM&DC Reg. No.", profile.pmdc, { profile = profile.copy(pmdc = it); saved = false })
                 Spacer(Modifier.height(8.dp))
@@ -236,6 +242,17 @@ fun SettingsProfileScreen(vm: PulseViewModel, onBack: () -> Unit) {
             }
         }
     }
+
+    if (showQualPicker) {
+        OptionPickerSheet("Qualification", "Select one or type your own", qualifications, profile.qualification, onDismiss = { showQualPicker = false }) {
+            profile = profile.copy(qualification = it); saved = false; showQualPicker = false
+        }
+    }
+    if (showSpecPicker) {
+        OptionPickerSheet("Specialization", "Select one or type your own", specializations, profile.specialization, onDismiss = { showSpecPicker = false }) {
+            profile = profile.copy(specialization = it); saved = false; showSpecPicker = false
+        }
+    }
 }
 
 @Composable
@@ -244,6 +261,8 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
     val ctx = LocalContext.current
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var driveToken by remember(settings.driveAccessToken) { mutableStateOf(settings.driveAccessToken) }
+    var driveEmail by remember(settings.driveEmail) { mutableStateOf(settings.driveEmail) }
     LaunchedEffect(settings.backupFolderUri) { vm.refreshBackupInfo() }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
@@ -411,11 +430,107 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
         }
 
         item {
+            PulseCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.CloudSync, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Google Drive sync", fontWeight = FontWeight.SemiBold)
+                        Text("Two-way encrypted sync (merge from Drive, then upload latest).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = driveEmail,
+                    onValueChange = { driveEmail = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Google account email (label)") },
+                    placeholder = { Text("you@gmail.com") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp)
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = driveToken,
+                    onValueChange = { driveToken = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Google Drive access token") },
+                    placeholder = { Text("Paste OAuth access token") },
+                    singleLine = false,
+                    minLines = 2,
+                    maxLines = 4,
+                    shape = RoundedCornerShape(14.dp)
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            vm.setDriveEmail(driveEmail.trim())
+                            vm.setDriveAccessToken(driveToken.trim())
+                            status = if (driveToken.isBlank()) "Drive disconnected." else "Drive settings saved."
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text(if (settings.driveAccessToken.isBlank()) "Save" else "Update") }
+                    Button(
+                        onClick = {
+                            vm.setDriveEmail(driveEmail.trim())
+                            vm.setDriveAccessToken(driveToken.trim())
+                            busy = true
+                            status = "Syncing with Google Drive…"
+                            vm.syncNow(driveToken.trim()) { r -> busy = false; status = r.message }
+                        },
+                        enabled = !busy && driveToken.isNotBlank(),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.Sync, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Sync now")
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            vm.setDriveEmail(driveEmail.trim()); vm.setDriveAccessToken(driveToken.trim())
+                            busy = true; status = "Uploading to Google Drive…"
+                            vm.syncToDrive(driveToken.trim()) { r -> busy = false; status = r.message }
+                        },
+                        enabled = !busy && driveToken.isNotBlank(),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Upload") }
+                    OutlinedButton(
+                        onClick = {
+                            vm.setDriveEmail(driveEmail.trim()); vm.setDriveAccessToken(driveToken.trim())
+                            busy = true; status = "Downloading from Google Drive…"
+                            vm.syncFromDrive(driveToken.trim()) { r -> busy = false; status = r.message }
+                        },
+                        enabled = !busy && driveToken.isNotBlank(),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Download & merge") }
+                }
+                if (settings.driveEmail.isNotBlank() || settings.driveAccessToken.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (settings.driveEmail.isNotBlank()) "Connected as ${settings.driveEmail}" else "Drive token saved",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Data is encrypted before upload. Sync merges remote data into this device, then uploads the latest encrypted backup. For automatic local backups, use the folder option above.",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        item {
             PulseCard(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Icon(Icons.Rounded.Info, null, tint = MaterialTheme.colorScheme.secondary)
                     Spacer(Modifier.width(10.dp))
-                    Text("Backups are stored only in the folder you choose. Pulse never uploads your data anywhere. Encrypted backups are on by default.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Text("Local backups stay in the folder you choose. Google Drive sync only runs when you tap Sync/Upload/Download and uses your saved token. Encrypted backups are on by default.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                 }
             }
         }
@@ -611,6 +726,7 @@ fun SettingsDiagnosesScreen(vm: PulseViewModel, onBack: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsOnboardingScreen(vm: PulseViewModel, onDone: () -> Unit) {
     var doctorName by remember { mutableStateOf("") }
@@ -622,44 +738,78 @@ fun SettingsOnboardingScreen(vm: PulseViewModel, onDone: () -> Unit) {
     var clinicAddress by remember { mutableStateOf("") }
     var hospitalName by remember { mutableStateOf("") }
     var hospitalAddress by remember { mutableStateOf("") }
+    var showQualPicker by remember { mutableStateOf(false) }
+    var showSpecPicker by remember { mutableStateOf(false) }
+
+    val qualifications = listOf(
+        "MBBS", "BDS", "FCPS", "MCPS", "MD", "MS", "MRCP", "FRCS",
+        "DPT", "Pharm-D", "DNB", "MPH", "MPhil", "PhD", "Diploma"
+    )
+    val specializations = listOf(
+        "General Physician", "General Surgeon", "Pediatrician", "Gynecologist / Obs",
+        "Cardiologist", "Dermatologist", "Orthopedic Surgeon", "ENT Specialist",
+        "Neurologist", "Psychiatrist", "Ophthalmologist", "Urologist",
+        "Gastroenterologist", "Pulmonologist", "Endocrinologist", "Nephrologist",
+        "Anesthesiologist", "Radiologist", "Pathologist", "Family Medicine"
+    )
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier
+            .fillMaxSize()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Pulse EMR", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
             TextButton(onClick = onDone) { Text("Skip", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        ScreenHeader("Welcome to Pulse", "Set up your clinic profile")
+        ScreenHeader("Welcome to Pulse", "Set up your profile. You can skip and edit later in Settings.")
         PulseCard {
-            Text("Your name & designation", fontWeight = FontWeight.Medium)
-            Spacer(Modifier.height(8.dp))
-            Field("Your name", doctorName, { doctorName = it })
-            Spacer(Modifier.height(8.dp))
+            Text("Your details", fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(10.dp))
+            Field("Your name", doctorName, { doctorName = it }, placeholder = "Dr. Ali Khan")
+            Spacer(Modifier.height(10.dp))
+            Text("Designation", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 listOf("Owner", "Doctor", "Reception").forEach { d ->
                     FilterChip(selected = designation == d, onClick = { designation = d }, label = { Text(d) })
                 }
             }
             if (designation == "Doctor") {
-                Spacer(Modifier.height(8.dp))
-                Field("Qualification", qualification, { qualification = it })
-                Spacer(Modifier.height(8.dp))
-                Field("Specialization", specialization, { specialization = it })
-                Spacer(Modifier.height(8.dp))
-                Field("PMDC / Reg no.", pmdc, { pmdc = it })
+                Spacer(Modifier.height(10.dp))
+                PickerField(
+                    label = "Qualification",
+                    value = qualification,
+                    placeholder = "e.g. MBBS, FCPS",
+                    onClick = { showQualPicker = true }
+                )
+                Spacer(Modifier.height(10.dp))
+                PickerField(
+                    label = "Specialization",
+                    value = specialization,
+                    placeholder = "e.g. General Physician",
+                    onClick = { showSpecPicker = true }
+                )
+                Spacer(Modifier.height(10.dp))
+                Field("PMDC / Reg no.", pmdc, { pmdc = it }, placeholder = "Optional")
             }
         }
         PulseCard {
-            Text("Clinic & hospital details", fontWeight = FontWeight.Medium)
-            Spacer(Modifier.height(8.dp))
-            Field("Clinic name", clinicName, { clinicName = it })
-            Spacer(Modifier.height(8.dp))
-            Field("Clinic address", clinicAddress, { clinicAddress = it })
-            Spacer(Modifier.height(8.dp))
-            Field("Hospital name", hospitalName, { hospitalName = it })
-            Spacer(Modifier.height(8.dp))
-            Field("Hospital address", hospitalAddress, { hospitalAddress = it })
+            Text("Clinic & hospital details", fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Text("Fill what applies. You can skip and add later.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(10.dp))
+            Field("Clinic name", clinicName, { clinicName = it }, placeholder = "Optional")
+            Spacer(Modifier.height(10.dp))
+            Field("Clinic address", clinicAddress, { clinicAddress = it }, placeholder = "Optional")
+            Spacer(Modifier.height(10.dp))
+            Field("Hospital name", hospitalName, { hospitalName = it }, placeholder = "Optional")
+            Spacer(Modifier.height(10.dp))
+            Field("Hospital address", hospitalAddress, { hospitalAddress = it }, placeholder = "Optional")
         }
         Button(
             onClick = {
@@ -679,7 +829,104 @@ fun SettingsOnboardingScreen(vm: PulseViewModel, onDone: () -> Unit) {
             },
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(16.dp)
-        ) { Text("Start") }
+        ) { Text("Start using Pulse") }
+        Spacer(Modifier.height(16.dp))
+    }
+
+    if (showQualPicker) {
+        OptionPickerSheet(
+            title = "Qualification",
+            subtitle = "Select one or type your own",
+            options = qualifications,
+            current = qualification,
+            onDismiss = { showQualPicker = false },
+            onSelect = { qualification = it; showQualPicker = false }
+        )
+    }
+    if (showSpecPicker) {
+        OptionPickerSheet(
+            title = "Specialization",
+            subtitle = "Select one or type your own",
+            options = specializations,
+            current = specialization,
+            onDismiss = { showSpecPicker = false },
+            onSelect = { specialization = it; showSpecPicker = false }
+        )
+    }
+}
+
+@Composable
+private fun PickerField(label: String, value: String, placeholder: String, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {},
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(label) },
+            placeholder = { Text(placeholder) },
+            readOnly = true,
+            enabled = false,
+            trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, null) },
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                disabledBorderColor = MaterialTheme.colorScheme.outline,
+                disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                disabledPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                disabledContainerColor = MaterialTheme.colorScheme.surface
+            )
+        )
+        // Overlay to capture taps reliably over disabled field
+        Box(Modifier.matchParentSize().clickable(onClick = onClick))
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun OptionPickerSheet(
+    title: String,
+    subtitle: String,
+    options: List<String>,
+    current: String,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var custom by remember { mutableStateOf(if (current.isNotBlank() && current !in options) current else "") }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                options.forEach { opt ->
+                    FilterChip(
+                        selected = current == opt,
+                        onClick = { onSelect(opt) },
+                        label = { Text(opt) }
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            OutlinedTextField(
+                value = custom,
+                onValueChange = { custom = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Other (type your own)") },
+                placeholder = { Text("Type here if not listed") },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp)
+            )
+            Button(
+                onClick = { if (custom.isNotBlank()) onSelect(custom.trim()) },
+                enabled = custom.isNotBlank(),
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) { Text("Use typed value") }
+        }
     }
 }
 
@@ -999,7 +1246,7 @@ fun SettingsAboutScreen(onBack: () -> Unit) {
                 Text("Pulse EMR", fontWeight = FontWeight.SemiBold)
                 Text("Version 0.1.6 · Offline-first electronic medical record", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(10.dp))
-                Text("• Data stored locally on this device (Room DB)\n• No data leaves device unless Google Drive sync is enabled\n• PHC-recommended prescription letterhead\n• Built with Kotlin + Jetpack Compose", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 18.sp)
+                Text("• Data stored locally on this device (Room DB, app-private storage)\n• Backups and Google Drive sync are encrypted (AES-256-GCM)\n• No data leaves device unless you use Google Drive sync\n• PHC-recommended prescription letterhead\n• Built with Kotlin + Jetpack Compose", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 18.sp)
             }
         }
     }

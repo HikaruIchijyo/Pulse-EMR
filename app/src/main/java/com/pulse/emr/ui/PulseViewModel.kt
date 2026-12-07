@@ -145,25 +145,25 @@ class PulseViewModel(
         onResult(BackupManager.mergeIntoCurrent(appContext, uri, repo))
     }
 
-    fun syncToDrive(onResult: (BackupManager.Result) -> Unit) = viewModelScope.launch {
-        val s = settings.settings.first()
-        val token = s.driveAccessToken.trim()
+    fun syncToDrive(tokenOverride: String? = null, onResult: (BackupManager.Result) -> Unit) = viewModelScope.launch {
+        val token = (tokenOverride ?: settings.settings.first().driveAccessToken).trim()
         if (token.isBlank()) { onResult(BackupManager.Result(false, "Connect Google Drive first.")); return@launch }
+        settings.setDriveAccessToken(token)
         onResult(BackupManager.syncToDrive(appContext, token, settings))
     }
 
-    fun syncFromDrive(onResult: (BackupManager.Result) -> Unit) = viewModelScope.launch {
-        val s = settings.settings.first()
-        val token = s.driveAccessToken.trim()
+    fun syncFromDrive(tokenOverride: String? = null, onResult: (BackupManager.Result) -> Unit) = viewModelScope.launch {
+        val token = (tokenOverride ?: settings.settings.first().driveAccessToken).trim()
         if (token.isBlank()) { onResult(BackupManager.Result(false, "Connect Google Drive first.")); return@launch }
+        settings.setDriveAccessToken(token)
         onResult(BackupManager.syncFromDrive(appContext, token, repo))
     }
 
-    fun syncNow(onResult: (BackupManager.Result) -> Unit) = viewModelScope.launch {
-        syncFromDrive { r ->
-            if (r.ok) syncToDrive { r2 -> onResult(r2) }
-            else onResult(r)
-        }
+    fun syncNow(tokenOverride: String? = null, onResult: (BackupManager.Result) -> Unit) = viewModelScope.launch {
+        val token = (tokenOverride ?: settings.settings.first().driveAccessToken).trim()
+        if (token.isBlank()) { onResult(BackupManager.Result(false, "Connect Google Drive first (add access token in Backup settings).")); return@launch }
+        settings.setDriveAccessToken(token)
+        onResult(BackupManager.syncNow(appContext, token, settings, repo))
     }
 
     companion object {

@@ -42,7 +42,7 @@ object PdfGenerator {
         val accent = when (letterhead) {
             Letterhead.PHC -> Color.parseColor("#0F766E")
             Letterhead.Minimal -> Color.parseColor("#111827")
-            Letterhead.ModernCard -> Color.parseColor("#2563EB")
+            Letterhead.ModernCard -> Color.parseColor("#0D9488")
             Letterhead.Classic -> Color.parseColor("#7C2D12")
             Letterhead.Compact -> Color.parseColor("#334155")
         }
@@ -58,33 +58,62 @@ object PdfGenerator {
 
         var y = M
 
-        // Header
+        // Header (show only fields that have data)
+        val doctorLines = listOfNotNull(
+            profile.doctorName.takeIf { it.isNotBlank() },
+            profile.qualification.takeIf { it.isNotBlank() },
+            profile.specialization.takeIf { it.isNotBlank() },
+            profile.pmdc.takeIf { it.isNotBlank() }?.let { "PM&DC: $it" }
+        )
+        val clinicLines = listOfNotNull(
+            profile.clinicName.takeIf { it.isNotBlank() },
+            profile.clinicAddress.takeIf { it.isNotBlank() },
+            profile.clinicContact.takeIf { it.isNotBlank() }
+        )
         if (letterhead == Letterhead.ModernCard) {
             val hPaint = Paint().apply { color = accent }
-            c.drawRect(0f, 0f, W.toFloat(), 90f, hPaint)
-            c.drawText(profile.clinicName.ifBlank { "Clinic Name" }, M, 32f, tp(18f, Color.WHITE, true))
-            c.drawText(profile.clinicAddress.ifBlank { "Address and Contact Information" }, M, 50f, tp(9f, Color.parseColor("#E5E7EB")))
-            c.drawText(profile.clinicContact, M, 64f, tp(9f, Color.parseColor("#E5E7EB")))
-            c.drawText(profile.doctorName.ifBlank { "Doctor Name" }, W - M, 28f, tp(13f, Color.WHITE, true, Paint.Align.RIGHT))
-            c.drawText(profile.qualification.ifBlank { "Qualification" }, W - M, 44f, tp(9f, Color.parseColor("#E5E7EB"), false, Paint.Align.RIGHT))
-            c.drawText(profile.specialization.ifBlank { "Specialization" }, W - M, 58f, tp(9f, Color.parseColor("#E5E7EB"), false, Paint.Align.RIGHT))
-            c.drawText("PM&DC: ${profile.pmdc.ifBlank { "-" }}", W - M, 74f, tp(8f, Color.parseColor("#E5E7EB"), false, Paint.Align.RIGHT))
-            y = 104f
+            val headerH = maxOf(72f, 28f + maxOf(clinicLines.size, doctorLines.size) * 16f)
+            c.drawRect(0f, 0f, W.toFloat(), headerH, hPaint)
+            var ly = 28f
+            clinicLines.forEachIndexed { i, line ->
+                val style = if (i == 0) tp(18f, Color.WHITE, true) else tp(9f, Color.parseColor("#EAF7F5"))
+                c.drawText(line, M, ly, style)
+                ly += if (i == 0) 20f else 14f
+            }
+            var ry = 28f
+            doctorLines.forEachIndexed { i, line ->
+                val style = if (i == 0) tp(13f, Color.WHITE, true, Paint.Align.RIGHT) else tp(9f, Color.parseColor("#EAF7F5"), false, Paint.Align.RIGHT)
+                c.drawText(line, W - M, ry, style)
+                ry += if (i == 0) 18f else 14f
+            }
+            y = headerH + 14f
         } else {
-            c.drawText(profile.clinicName.ifBlank { "Clinic Name" }, M, y + 14f, tp(18f, accent, true))
-            c.drawText(profile.doctorName.ifBlank { "Doctor Name" }, W - M, y + 12f, tp(13f, ink, true, Paint.Align.RIGHT))
-            c.drawText(profile.clinicAddress.ifBlank { "Address and Contact Information" }, M, y + 30f, tp(9f, muted))
-            c.drawText(profile.qualification.ifBlank { "Qualification" }, W - M, y + 28f, tp(9f, muted, false, Paint.Align.RIGHT))
-            c.drawText(profile.clinicContact, M, y + 42f, tp(9f, muted))
-            c.drawText(profile.specialization.ifBlank { "Specialization" }, W - M, y + 40f, tp(9f, muted, false, Paint.Align.RIGHT))
-            y += 52f
+            var ly = y + 14f
+            clinicLines.forEachIndexed { i, line ->
+                val style = if (i == 0) tp(18f, accent, true) else tp(9f, muted)
+                c.drawText(line, M, ly, style)
+                ly += if (i == 0) 18f else 14f
+            }
+            var ry = y + 12f
+            doctorLines.forEachIndexed { i, line ->
+                val style = if (i == 0) tp(13f, ink, true, Paint.Align.RIGHT) else tp(9f, muted, false, Paint.Align.RIGHT)
+                c.drawText(line, W - M, ry, style)
+                ry += if (i == 0) 18f else 14f
+            }
+            y = maxOf(ly, ry) + 6f
         }
 
-        // Registration line + slogan
-        c.drawText("PM&DC Reg. No. ${profile.pmdc.ifBlank { "________" }}", M, y, tp(8.5f, muted))
-        c.drawText("PHC Reg. No. ${profile.phcReg.ifBlank { "________" }}   PHC RL No. ${profile.phcRl.ifBlank { "________" }}", M, y + 12f, tp(8.5f, muted))
-        c.drawText("\u0627             \u062C", W - M, y + 6f, tp(14f, accent, true, Paint.Align.RIGHT))
-        c.drawText("Ref. No. ${prescription.refNo}", W - M - 80f, y - 10f, tp(8.5f, muted, false, Paint.Align.RIGHT))
+        // Registration / ref line (only when present)
+        val regParts = listOfNotNull(
+            profile.pmdc.takeIf { it.isNotBlank() }?.let { "PM&DC Reg. No. $it" },
+            profile.phcReg.takeIf { it.isNotBlank() }?.let { "PHC Reg. No. $it" },
+            profile.phcRl.takeIf { it.isNotBlank() }?.let { "PHC RL No. $it" }
+        )
+        if (regParts.isNotEmpty()) {
+            c.drawText(regParts.joinToString("   "), M, y, tp(8.5f, muted))
+        }
+        c.drawText("Ref. No. ${prescription.refNo}", W - M, y, tp(8.5f, muted, false, Paint.Align.RIGHT))
+        y += if (regParts.isNotEmpty()) 14f else 10f
 
         // QR (offline prescription data)
         val qrSize = 56f
