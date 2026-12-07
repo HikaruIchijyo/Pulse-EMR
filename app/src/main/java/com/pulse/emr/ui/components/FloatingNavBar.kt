@@ -42,7 +42,7 @@ fun FloatingNavBar(current: Dest, onSelect: (Dest) -> Unit, onNewVisit: () -> Un
     }
 }
 
-private fun isSettings(d: Dest) = d == Dest.Settings || d == Dest.SettingsAppearance || d == Dest.SettingsProfile || d == Dest.SettingsLetterhead || d == Dest.SettingsBackup || d == Dest.SettingsAbout || d == Dest.Scoring
+private fun isSettings(d: Dest) = d == Dest.Settings || d == Dest.SettingsAppearance || d == Dest.SettingsProfile || d == Dest.SettingsLetterhead || d == Dest.SettingsBackup || d == Dest.SettingsPrivacy || d == Dest.SettingsScores || d == Dest.SettingsAbout
 
 @Composable
 private fun NavItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier, filledStyle: Boolean) {

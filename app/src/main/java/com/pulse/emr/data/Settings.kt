@@ -47,7 +47,8 @@ data class AppSettings(
     val backupEncrypted: Boolean = true,
     val backupKeepCount: Int = 10,
     val backupCount: Int = 0,
-    val appLockEnabled: Boolean = false
+    val appLockEnabled: Boolean = false,
+    val disabledScores: Set<String> = emptySet()
 )
 
 class SettingsStore(private val context: Context) {
@@ -76,6 +77,7 @@ class SettingsStore(private val context: Context) {
         val BACKUP_KEEP = intPreferencesKey("backup_keep")
         val BACKUP_COUNT = intPreferencesKey("backup_count")
         val APP_LOCK = booleanPreferencesKey("app_lock")
+        val SCORES_DISABLED = stringSetPreferencesKey("scores_disabled")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -106,7 +108,8 @@ class SettingsStore(private val context: Context) {
             backupEncrypted = p[K.BACKUP_ENCRYPTED] ?: true,
             backupKeepCount = p[K.BACKUP_KEEP] ?: 10,
             backupCount = p[K.BACKUP_COUNT] ?: 0,
-            appLockEnabled = p[K.APP_LOCK] ?: false
+            appLockEnabled = p[K.APP_LOCK] ?: false,
+            disabledScores = p[K.SCORES_DISABLED] ?: emptySet()
         )
     }
 
@@ -128,6 +131,13 @@ class SettingsStore(private val context: Context) {
     suspend fun setBackupKeepCount(count: Int) { context.dataStore.edit { it[K.BACKUP_KEEP] = count.coerceIn(1, 100) } }
     suspend fun setBackupCount(count: Int) { context.dataStore.edit { it[K.BACKUP_COUNT] = count.coerceAtLeast(0) } }
     suspend fun setAppLockEnabled(enabled: Boolean) { context.dataStore.edit { it[K.APP_LOCK] = enabled } }
+
+    suspend fun setScoreEnabled(key: String, enabled: Boolean) {
+        context.dataStore.edit { p ->
+            val current = p[K.SCORES_DISABLED] ?: emptySet()
+            p[K.SCORES_DISABLED] = if (enabled) current - key else current + key
+        }
+    }
 
     suspend fun saveProfile(p: DoctorProfile) {
         context.dataStore.edit {

@@ -6,6 +6,27 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-07
+
+### Added
+
+- **Clinical scores in Settings** — a new *Clinical scores* screen with a switch
+  per score. Disabled scores are hidden from the visit “Add score” list; all are
+  enabled by default.
+- **Privacy & security** — its own settings screen for app lock and a short
+  “your data stays on this device” summary.
+
+### Changed
+
+- **Settings home** — grouped into four cards: profile & prescription, backup &
+  security & appearance, tools, and about. The old *Extra / Scoring* entry is gone.
+- **Add score sheet** — the score name and live result sit on top, criteria are
+  ticked below, and a “Save this score” button adds the result to the visit.
+- **Scores verified** — Alvarado, Ranson, Centor/McIsaac, CURB-65, Wells DVT,
+  GCS and NEWS2 criteria and thresholds checked against standard references.
+- **Prescription output** — every clinical-score criterion prints on its own
+  line (like examination systems) in the PDF, QR and saved record.
+
 ## [0.1.2] - 2026-12-07
 
 ### Fixed

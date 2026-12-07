@@ -90,6 +90,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
     var patientIdFk by remember { mutableStateOf(patientIdArg) }
 
     val patients by vm.patients.collectAsState()
+    val settings by vm.settingsState.collectAsState()
     var showPatientPicker by remember { mutableStateOf(false) }
     var templateMenu by remember { mutableStateOf(false) }
 
@@ -386,6 +387,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
     }
     if (showScorePicker) {
         ScorePickerDialog(
+            defs = ScoreDefs.filter { it.key !in settings.disabledScores },
             onDismiss = { showScorePicker = false },
             onApply = { block -> clinicalScores = if (clinicalScores.isBlank()) block else clinicalScores.trimEnd() + "\n\n" + block; showScorePicker = false }
         )
@@ -533,7 +535,7 @@ fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultFo
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ScorePickerDialog(onDismiss: () -> Unit, onApply: (String) -> Unit) {
+private fun ScorePickerDialog(defs: List<ScoreDef>, onDismiss: () -> Unit, onApply: (String) -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selected by remember { mutableStateOf<ScoreDef?>(null) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
@@ -541,8 +543,11 @@ private fun ScorePickerDialog(onDismiss: () -> Unit, onApply: (String) -> Unit) 
         if (def == null) {
             LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { Text("Add clinical score", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
-                item { Text("Pick a score, tick the criteria present, then tap “Copy result” to add it to this visit.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                items(ScoreDefs, key = { it.key }) { d ->
+                item { Text("Pick a score, tick the criteria present, then tap “Save this score” to add it to this visit.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (defs.isEmpty()) {
+                    item { Text("No scores are enabled. Turn them on in Settings → Clinical scores.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+                items(defs, key = { it.key }) { d ->
                     OutlinedCard(onClick = { selected = d }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                         Column(Modifier.padding(12.dp)) {
                             Text(d.title, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -563,7 +568,7 @@ private fun ScorePickerDialog(onDismiss: () -> Unit, onApply: (String) -> Unit) 
                 }
                 Text(def.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(def.subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Result updates live. Tap “Copy for prescription” under it to add it to this visit.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Tick the criteria present, then save the score to this visit.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(6.dp))
                 ScoreRunner(def.key) { result -> onApply(result.detail) }
                 Spacer(Modifier.height(24.dp))

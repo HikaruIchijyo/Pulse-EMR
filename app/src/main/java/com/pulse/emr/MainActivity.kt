@@ -113,7 +113,6 @@ fun PulseNav(vm: PulseViewModel, filledNav: Boolean = true) {
         route.startsWith("patient/") -> Dest.PatientDetail
         route.startsWith("visit") -> Dest.Visit
         route.startsWith("prescription/") -> Dest.Prescription
-        route == Dest.Scoring.route -> Dest.Scoring
         route == Dest.Patients.route -> Dest.Patients
         route == Dest.Schedule.route -> Dest.Schedule
         route == Dest.Settings.route -> Dest.Settings
@@ -121,6 +120,8 @@ fun PulseNav(vm: PulseViewModel, filledNav: Boolean = true) {
         route == Dest.SettingsProfile.route -> Dest.SettingsProfile
         route == Dest.SettingsLetterhead.route -> Dest.SettingsLetterhead
         route == Dest.SettingsBackup.route -> Dest.SettingsBackup
+        route == Dest.SettingsPrivacy.route -> Dest.SettingsPrivacy
+        route == Dest.SettingsScores.route -> Dest.SettingsScores
         route == Dest.SettingsAbout.route -> Dest.SettingsAbout
         else -> Dest.Home
     }
@@ -186,8 +187,9 @@ fun PulseNav(vm: PulseViewModel, filledNav: Boolean = true) {
             composable(Dest.SettingsProfile.route) { SettingsProfileScreen(vm, onBack = { nav.popBackStack() }) }
             composable(Dest.SettingsLetterhead.route) { SettingsLetterheadScreen(vm, onBack = { nav.popBackStack() }) }
             composable(Dest.SettingsBackup.route) { SettingsBackupScreen(vm, onBack = { nav.popBackStack() }) }
+            composable(Dest.SettingsPrivacy.route) { SettingsPrivacyScreen(vm, onBack = { nav.popBackStack() }) }
+            composable(Dest.SettingsScores.route) { SettingsScoresScreen(vm, onBack = { nav.popBackStack() }) }
             composable(Dest.SettingsAbout.route) { SettingsAboutScreen(onBack = { nav.popBackStack() }) }
-            composable(Dest.Scoring.route) { ScoringScreen(onBack = { nav.popBackStack() }) }
         }
 
         if (showBar) {

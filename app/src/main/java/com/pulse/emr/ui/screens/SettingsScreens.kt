@@ -35,23 +35,20 @@ import java.util.Locale
 
 private data class SettingsEntry(val icon: ImageVector, val title: String, val body: String, val dest: Dest)
 
-private val SETTINGS_SECTIONS: List<Pair<String, List<SettingsEntry>>> = listOf(
-    "Clinic" to listOf(
-        SettingsEntry(Icons.Rounded.Badge, "Doctor & clinic profile", "Name, PMDC, clinic details", Dest.SettingsProfile)
-    ),
-    "Prescription" to listOf(
+private val SETTINGS_GROUPS: List<List<SettingsEntry>> = listOf(
+    listOf(
+        SettingsEntry(Icons.Rounded.Badge, "Doctor & clinic profile", "Name, PMDC, clinic details", Dest.SettingsProfile),
         SettingsEntry(Icons.Rounded.Description, "Prescription letterhead", "PHC format & templates", Dest.SettingsLetterhead)
     ),
-    "Appearance" to listOf(
+    listOf(
+        SettingsEntry(Icons.Rounded.Backup, "Backup & restore", "Encrypted local backups", Dest.SettingsBackup),
+        SettingsEntry(Icons.Rounded.Lock, "Privacy & security", "App lock and data safety", Dest.SettingsPrivacy),
         SettingsEntry(Icons.Rounded.Palette, "Appearance", "Theme, AMOLED & accent color", Dest.SettingsAppearance)
     ),
-    "Data & security" to listOf(
-        SettingsEntry(Icons.Rounded.Backup, "Backup & restore", "Local, encrypted backup and app lock", Dest.SettingsBackup)
+    listOf(
+        SettingsEntry(Icons.Rounded.Calculate, "Clinical scores", "Choose which scores appear in visits", Dest.SettingsScores)
     ),
-    "Tools" to listOf(
-        SettingsEntry(Icons.Rounded.Calculate, "Extra / Scoring", "Alvarado, GCS, NEWS2", Dest.Scoring)
-    ),
-    "About" to listOf(
+    listOf(
         SettingsEntry(Icons.Rounded.Info, "About", "Version & data info", Dest.SettingsAbout)
     )
 )
@@ -60,13 +57,13 @@ private val SETTINGS_SECTIONS: List<Pair<String, List<SettingsEntry>>> = listOf(
 fun SettingsHomeScreen(onOpen: (Dest) -> Unit) {
     var query by remember { mutableStateOf("") }
     val q = query.trim().lowercase(Locale.getDefault())
-    val sections = SETTINGS_SECTIONS.map { (title, entries) ->
-        title to entries.filter {
+    val groups = SETTINGS_GROUPS.map { entries ->
+        entries.filter {
             q.isBlank() || it.title.lowercase(Locale.getDefault()).contains(q) || it.body.lowercase(Locale.getDefault()).contains(q)
         }
-    }.filter { it.second.isNotEmpty() }
+    }.filter { it.isNotEmpty() }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { ScreenHeader("Settings", "Manage your EMR") }
         item {
             OutlinedTextField(
@@ -84,13 +81,12 @@ fun SettingsHomeScreen(onOpen: (Dest) -> Unit) {
                 shape = RoundedCornerShape(14.dp)
             )
         }
-        if (sections.isEmpty()) {
+        if (groups.isEmpty()) {
             item {
                 PulseCard { Text("No settings match \"$query\".", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp) }
             }
         } else {
-            sections.forEach { (title, entries) ->
-                item { SectionHeader(title) }
+            groups.forEach { entries ->
                 item {
                     PulseCard {
                         entries.forEachIndexed { index, entry ->
@@ -379,18 +375,6 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
         }
 
         item {
-            PulseCard {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("App lock", fontWeight = FontWeight.SemiBold)
-                        Text("Require fingerprint/face or device PIN when opening Pulse (uses Android lock).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Switch(checked = settings.appLockEnabled, onCheckedChange = { vm.setAppLockEnabled(it) })
-                }
-            }
-        }
-
-        item {
             PulseCard(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Icon(Icons.Rounded.Info, null, tint = MaterialTheme.colorScheme.secondary)
@@ -407,13 +391,86 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
 }
 
 @Composable
+fun SettingsPrivacyScreen(vm: PulseViewModel, onBack: () -> Unit) {
+    val settings by vm.settingsState.collectAsState()
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { ScreenHeader("Privacy & security", "Lock and data safety", onBack = onBack) }
+        item {
+            PulseCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("App lock", fontWeight = FontWeight.SemiBold)
+                        Text("Require fingerprint, face, or device PIN when opening Pulse. Uses your Android lock.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = settings.appLockEnabled, onCheckedChange = { vm.setAppLockEnabled(it) })
+                }
+            }
+        }
+        item {
+            PulseCard {
+                Text("Your data stays on this device", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "• Patient records are stored locally in an on-device database.\n" +
+                        "• Nothing is uploaded unless you choose to back up to a folder you control.\n" +
+                        "• Backups are encrypted by default (.pulse.enc).\n" +
+                        "• Prescription QR codes contain the record itself and work fully offline.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 18.sp
+                )
+            }
+        }
+        item {
+            PulseCard(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Rounded.Lock, null, tint = MaterialTheme.colorScheme.secondary)
+                    Spacer(Modifier.width(10.dp))
+                    Text("App lock is a convenience lock. It does not encrypt the database; keep your device lock screen enabled for full protection.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsScoresScreen(vm: PulseViewModel, onBack: () -> Unit) {
+    val settings by vm.settingsState.collectAsState()
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { ScreenHeader("Clinical scores", "Choose scores for visits", onBack = onBack) }
+        item {
+            PulseCard {
+                Text("Turn scores on or off. Enabled scores appear in the “Add score” list inside a visit; disabled ones stay hidden. All are on by default.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item {
+            PulseCard {
+                ScoreDefs.forEachIndexed { index, def ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(def.title, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                            Text(def.subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = def.key !in settings.disabledScores,
+                            onCheckedChange = { vm.setScoreEnabled(def.key, it) }
+                        )
+                    }
+                    if (index != ScoreDefs.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun SettingsAboutScreen(onBack: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { ScreenHeader("About", "Pulse EMR", onBack = onBack) }
         item {
             PulseCard {
                 Text("Pulse EMR", fontWeight = FontWeight.SemiBold)
-                Text("Version 0.1 · Offline-first electronic medical record", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Version 0.1.2 · Offline-first electronic medical record", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(10.dp))
                 Text("• Data stored locally on this device (Room DB)\n• No data leaves device unless Google Drive sync is enabled\n• PHC-recommended prescription letterhead\n• Built with Kotlin + Jetpack Compose", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 18.sp)
             }

@@ -78,6 +78,7 @@ class PulseViewModel(
     fun setBackupEncrypted(enabled: Boolean) = viewModelScope.launch { settings.setBackupEncrypted(enabled) }
     fun setBackupKeepCount(count: Int) = viewModelScope.launch { settings.setBackupKeepCount(count) }
     fun setAppLockEnabled(enabled: Boolean) = viewModelScope.launch { settings.setAppLockEnabled(enabled) }
+    fun setScoreEnabled(key: String, enabled: Boolean) = viewModelScope.launch { settings.setScoreEnabled(key, enabled) }
     fun refreshBackupInfo() = viewModelScope.launch {
         val s = settings.settings.first()
         val uri = runCatching { Uri.parse(s.backupFolderUri) }.getOrNull() ?: return@launch

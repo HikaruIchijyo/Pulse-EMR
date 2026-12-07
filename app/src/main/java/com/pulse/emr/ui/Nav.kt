@@ -9,6 +9,8 @@ sealed class Dest(val route: String) {
     data object SettingsProfile : Dest("settings/profile")
     data object SettingsLetterhead : Dest("settings/letterhead")
     data object SettingsBackup : Dest("settings/backup")
+    data object SettingsPrivacy : Dest("settings/privacy")
+    data object SettingsScores : Dest("settings/scores")
     data object SettingsAbout : Dest("settings/about")
     data object PatientDetail : Dest("patient/{id}") { fun of(id: Long) = "patient/$id" }
     data object Visit : Dest("visit?patientId={patientId}&visitId={visitId}") {
@@ -16,7 +18,6 @@ sealed class Dest(val route: String) {
         fun edit(visitId: Long) = "visit?patientId=0&visitId=$visitId"
     }
     data object Prescription : Dest("prescription/{visitId}") { fun of(visitId: Long) = "prescription/$visitId" }
-    data object Scoring : Dest("scoring")
 }
 
 enum class Tab(val label: String, val dest: Dest) {
