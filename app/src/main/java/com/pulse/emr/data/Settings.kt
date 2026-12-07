@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 val Context.dataStore by preferencesDataStore("pulse_settings")
@@ -11,6 +12,12 @@ val Context.dataStore by preferencesDataStore("pulse_settings")
 enum class ThemeMode { System, Light, Dark, Amoled }
 enum class Accent { Teal, Seafoam, Indigo, Rose, Graphite }
 enum class Letterhead { PHC, Minimal, ModernCard, Classic, Compact }
+
+enum class BackupFrequency(val days: Long, val label: String) {
+    Daily(1, "Daily"),
+    Weekly(7, "Weekly"),
+    Monthly(30, "Monthly")
+}
 
 data class DoctorProfile(
     val doctorName: String = "",
@@ -31,7 +38,12 @@ data class AppSettings(
     val accent: Accent = Accent.Teal,
     val letterhead: Letterhead = Letterhead.PHC,
     val filledNav: Boolean = true,
-    val profile: DoctorProfile = DoctorProfile()
+    val profile: DoctorProfile = DoctorProfile(),
+    val backupFolderUri: String = "",
+    val backupFolderName: String = "",
+    val autoBackup: Boolean = false,
+    val backupFrequency: BackupFrequency = BackupFrequency.Weekly,
+    val lastBackupAt: Long = 0L
 )
 
 class SettingsStore(private val context: Context) {
@@ -51,6 +63,11 @@ class SettingsStore(private val context: Context) {
         val PHCRL = stringPreferencesKey("phcrl")
         val TIMINGS = stringPreferencesKey("timings")
         val REFILL = stringPreferencesKey("refill")
+        val BACKUP_URI = stringPreferencesKey("backup_uri")
+        val BACKUP_NAME = stringPreferencesKey("backup_name")
+        val AUTO_BACKUP = booleanPreferencesKey("auto_backup")
+        val BACKUP_FREQ = stringPreferencesKey("backup_freq")
+        val LAST_BACKUP = longPreferencesKey("last_backup")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -71,14 +88,31 @@ class SettingsStore(private val context: Context) {
                 phcRl = p[K.PHCRL] ?: "",
                 clinicTimings = p[K.TIMINGS] ?: "",
                 defaultRefill = p[K.REFILL] ?: "0"
-            )
+            ),
+            backupFolderUri = p[K.BACKUP_URI] ?: "",
+            backupFolderName = p[K.BACKUP_NAME] ?: "",
+            autoBackup = p[K.AUTO_BACKUP] ?: false,
+            backupFrequency = runCatching { BackupFrequency.valueOf(p[K.BACKUP_FREQ] ?: "Weekly") }
+                .getOrDefault(BackupFrequency.Weekly),
+            lastBackupAt = p[K.LAST_BACKUP] ?: 0L
         )
     }
+
+    suspend fun current(): AppSettings = settings.first()
 
     suspend fun setTheme(mode: ThemeMode) { context.dataStore.edit { it[K.THEME] = mode.name } }
     suspend fun setAccent(accent: Accent) { context.dataStore.edit { it[K.ACCENT] = accent.name } }
     suspend fun setLetterhead(l: Letterhead) { context.dataStore.edit { it[K.LETTERHEAD] = l.name } }
     suspend fun setFilledNav(enabled: Boolean) { context.dataStore.edit { it[K.FILLED_NAV] = enabled } }
+
+    suspend fun setBackupFolder(uri: String, name: String) {
+        context.dataStore.edit { it[K.BACKUP_URI] = uri; it[K.BACKUP_NAME] = name }
+    }
+
+    suspend fun setAutoBackup(enabled: Boolean) { context.dataStore.edit { it[K.AUTO_BACKUP] = enabled } }
+    suspend fun setBackupFrequency(freq: BackupFrequency) { context.dataStore.edit { it[K.BACKUP_FREQ] = freq.name } }
+    suspend fun setLastBackup(at: Long) { context.dataStore.edit { it[K.LAST_BACKUP] = at } }
+
     suspend fun saveProfile(p: DoctorProfile) {
         context.dataStore.edit {
             it[K.DOCTOR] = p.doctorName; it[K.QUAL] = p.qualification; it[K.SPEC] = p.specialization

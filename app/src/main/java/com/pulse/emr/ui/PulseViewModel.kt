@@ -1,13 +1,21 @@
 package com.pulse.emr.ui
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.pulse.emr.data.*
+import com.pulse.emr.util.BackupManager
+import com.pulse.emr.work.BackupScheduler
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
-class PulseViewModel(private val repo: Repository, private val settings: SettingsStore) : ViewModel() {
+class PulseViewModel(
+    private val repo: Repository,
+    private val settings: SettingsStore,
+    private val appContext: Context
+) : ViewModel() {
     val settingsState = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppSettings())
     val patients = repo.patients.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val recentPatients = repo.recentPatients().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -49,13 +57,53 @@ class PulseViewModel(private val repo: Repository, private val settings: Setting
     fun setAccent(accent: Accent) = viewModelScope.launch { settings.setAccent(accent) }
     fun setLetterhead(l: Letterhead) = viewModelScope.launch { settings.setLetterhead(l) }
     fun saveProfile(p: DoctorProfile) = viewModelScope.launch { settings.saveProfile(p) }
-
     fun setFilledNav(enabled: Boolean) = viewModelScope.launch { settings.setFilledNav(enabled) }
 
+    // ---- Backup ----
+
+    fun setBackupFolder(uri: Uri, name: String) = viewModelScope.launch {
+        settings.setBackupFolder(uri.toString(), name)
+        rescheduleBackup()
+    }
+
+    fun setAutoBackup(enabled: Boolean) = viewModelScope.launch {
+        settings.setAutoBackup(enabled)
+        rescheduleBackup()
+    }
+
+    fun setBackupFrequency(freq: BackupFrequency) = viewModelScope.launch {
+        settings.setBackupFrequency(freq)
+        rescheduleBackup()
+    }
+
+    private suspend fun rescheduleBackup() {
+        val s = settings.settings.first()
+        BackupScheduler.apply(appContext, s.autoBackup, s.backupFrequency)
+    }
+
+    fun backupNow(onResult: (BackupManager.Result) -> Unit) = viewModelScope.launch {
+        val s = settings.settings.first()
+        if (s.backupFolderUri.isBlank()) {
+            onResult(BackupManager.Result(false, "Choose a backup folder first."))
+            return@launch
+        }
+        val uri = runCatching { Uri.parse(s.backupFolderUri) }.getOrNull()
+        if (uri == null) {
+            onResult(BackupManager.Result(false, "Backup folder is invalid. Pick it again."))
+            return@launch
+        }
+        onResult(BackupManager.backupNow(appContext, uri, settings))
+    }
+
+    fun restoreBackup(uri: Uri, onResult: (BackupManager.Result) -> Unit) = viewModelScope.launch {
+        onResult(BackupManager.restore(appContext, uri))
+    }
+
     companion object {
-        fun factory(repo: Repository, settings: SettingsStore) = object : ViewModelProvider.Factory {
+        fun factory(repo: Repository, settings: SettingsStore, context: Context) = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T = PulseViewModel(repo, settings) as T
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                PulseViewModel(repo, settings, context.applicationContext) as T
         }
     }
 }

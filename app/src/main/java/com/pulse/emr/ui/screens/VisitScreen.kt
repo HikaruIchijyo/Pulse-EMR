@@ -526,7 +526,7 @@ private fun ScorePickerDialog(onDismiss: () -> Unit, onApply: (String) -> Unit) 
 @Composable private fun GcsMini(onApply:(String)->Unit){
     var e by remember{mutableStateOf(4f)}; var v by remember{mutableStateOf(5f)}; var m by remember{mutableStateOf(6f)}
     val total=e.toInt()+v.toInt()+m.toInt(); val interp=when{total>=13->"Mild"; total>=9->"Moderate"; else->"Severe"}
-    Column { Text("E ${e.toInt()}  V ${v.toInt()}  M ${m.toInt()} = $total/15", fontWeight=FontWeight.Medium); Slider(e,{e=it},1f..4f,2); Slider(v,{v=it},1f..5f,3); Slider(m,{m=it},1f..6f,4); MiniResult("GCS E${e.toInt()}V${v.toInt()}M${m.toInt()} = $total/15 — $interp.", onApply) }
+    Column { Text("E ${e.toInt()}  V ${v.toInt()}  M ${m.toInt()} = $total/15", fontWeight=FontWeight.Medium); Slider(value=e,onValueChange={e=it},valueRange=1f..4f,steps=2); Slider(value=v,onValueChange={v=it},valueRange=1f..5f,steps=3); Slider(value=m,onValueChange={m=it},valueRange=1f..6f,steps=4); MiniResult("GCS E${e.toInt()}V${v.toInt()}M${m.toInt()} = $total/15 — $interp.", onApply) }
 }
 @Composable private fun News2Mini(onApply:(String)->Unit){
     var rr by remember{mutableStateOf("")}; var spo2 by remember{mutableStateOf("")}; var temp by remember{mutableStateOf("")}; var sbp by remember{mutableStateOf("")}; var pulse by remember{mutableStateOf("")}; var avpu by remember{mutableStateOf(false)}

@@ -38,11 +38,9 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.9
 
       - name: Build release APK (minified)
-        run: gradle assembleRelease --stacktrace
+        run: ./gradlew assembleRelease --stacktrace
 
       - name: Prepare APK
         run: |
@@ -57,20 +55,33 @@ jobs:
           name: Pulse-EMR-${{ github.ref_name }}
           path: dist/Pulse-EMR-*.apk
 
+      - name: Prepare release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          set -euo pipefail
+          ver="${GITHUB_REF_NAME#v}"
+          {
+            echo "## Pulse EMR ${GITHUB_REF_NAME} (pre-release)"
+            echo
+            echo "Offline-first Android EMR for clinics. Minified (R8 / shrunk resources) release APK."
+            echo
+            awk -v h="## [$ver]" 'index($0, h) == 1 { p = 1; next } p && /^## \[/ { exit } p' CHANGELOG.md
+            echo
+            echo "### Install"
+            echo "1. Download \`Pulse-EMR-${GITHUB_REF_NAME}.apk\` below."
+            echo "2. Open it on your Android phone (Android 8.0+) and allow installs from this source."
+            echo
+            echo "> Pre-release software. Always review generated prescriptions and keep independent backups."
+          } > dist/release-notes.md
+          cat dist/release-notes.md
+
       - name: Create pre-release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           prerelease: true
-          generate_release_notes: true
           name: Pulse EMR ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           files: dist/Pulse-EMR-${{ github.ref_name }}.apk
-          body: |
-            ## Pulse EMR ${{ github.ref_name }} (pre-release)
-
-            Offline-first Android EMR for clinics. Minified (R8/shrunk resources) release APK.
-
-            ### Install
-            1. Download `Pulse-EMR-${{ github.ref_name }}.apk` below
-            2. Open it on your Android phone and allow install from this source
+          body_path: dist/release-notes.md

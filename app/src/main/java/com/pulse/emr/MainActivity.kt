@@ -38,11 +38,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = application as PulseApp
         setContent {
-            val vm: PulseViewModel = viewModel(factory = PulseViewModel.factory(app.repository, app.settings))
+            val vm: PulseViewModel = viewModel(factory = PulseViewModel.factory(app.repository, app.settings, app))
             val settings by vm.settingsState.collectAsState()
             PulseTheme(settings.themeMode, settings.accent) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    PulseNav(vm)
+                    PulseNav(vm, filledNav = settings.filledNav)
                 }
             }
         }
@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PulseNav(vm: PulseViewModel) {
+fun PulseNav(vm: PulseViewModel, filledNav: Boolean = true) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route ?: Dest.Home.route
@@ -132,7 +132,7 @@ fun PulseNav(vm: PulseViewModel) {
             composable(Dest.SettingsAppearance.route) { SettingsAppearanceScreen(vm, onBack = { nav.popBackStack() }) }
             composable(Dest.SettingsProfile.route) { SettingsProfileScreen(vm, onBack = { nav.popBackStack() }) }
             composable(Dest.SettingsLetterhead.route) { SettingsLetterheadScreen(vm, onBack = { nav.popBackStack() }) }
-            composable(Dest.SettingsBackup.route) { SettingsBackupScreen(onBack = { nav.popBackStack() }) }
+            composable(Dest.SettingsBackup.route) { SettingsBackupScreen(vm, onBack = { nav.popBackStack() }) }
             composable(Dest.SettingsAbout.route) { SettingsAboutScreen(onBack = { nav.popBackStack() }) }
             composable(Dest.Scoring.route) { ScoringScreen(onBack = { nav.popBackStack() }) }
         }
@@ -149,7 +149,7 @@ fun PulseNav(vm: PulseViewModel) {
                 },
                 onNewVisit = { activeSheet = "chooser" },
                 modifier = Modifier.align(Alignment.BottomCenter),
-                filledStyle = settings.filledNav
+                filledStyle = filledNav
             )
         }
     }

@@ -24,5 +24,11 @@ abstract class AppDatabase : RoomDatabase() {
                 .fallbackToDestructiveMigration()
                 .build().also { INSTANCE = it }
         }
+
+        /** Close and forget the open instance (used before restoring a backup). */
+        fun close() = synchronized(this) {
+            INSTANCE?.close()
+            INSTANCE = null
+        }
     }
 }
