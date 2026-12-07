@@ -37,6 +37,10 @@ import com.pulse.emr.ui.components.ListRow
 import com.pulse.emr.ui.components.initials
 import com.pulse.emr.ui.screens.*
 import com.pulse.emr.ui.theme.PulseTheme
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -143,33 +147,30 @@ fun PulseNav(vm: PulseViewModel, filledNav: Boolean = true, startDestination: De
         NavHost(navController = nav, startDestination = startDestination.route, modifier = Modifier.fillMaxSize()) {
             composable(Dest.Onboarding.route) { SettingsOnboardingScreen(vm, onDone = { nav.navigate(Dest.Home.route) { popUpTo(Dest.Onboarding.route) { inclusive = true }; launchSingleTop = true } }) }
             composable(Dest.Home.route) {
-                val allPatientsState = vm.allPatients.collectAsState()
+                val patientsState = vm.patients.collectAsState()
                 val fupsState = vm.followUps.collectAsState()
                 val allVisitsState = vm.allVisits.collectAsState()
                 val recentListState = vm.recentPatients.collectAsState()
                 val appSettingsState = vm.settingsState.collectAsState()
-                val dateLabel = java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale).format(java.util.Date())
-                val startOfDay: Long = java.util.Calendar.getInstance().apply {
-                    set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE_OF_HOUR, 0)
-                    set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
-                }.timeInMillis
+                val dateLabel = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date())
+                val startOfDay: Long = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
                 val nextVisit: String? = allVisitsState.value
                     .filter { it.visit.visitDate >= startOfDay && it.visit.visitDate < startOfDay + 86400000L }
                     .sortedBy { it.visit.visitDate }
                     .firstOrNull()
-                    ?.let { "${it.patient.name}, ${java.text.SimpleDateFormat("h:mm a", java.util.Locale).format(java.util.Date(it.visit.visitDate))}" }
+                    ?.let { "${it.patient.name}, ${SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(it.visit.visitDate))}" }
                 val due = fupsState.value.mapNotNull { v ->
                     if (v.followUpStatus.isBlank() || v.followUpStatus == "none") return@mapNotNull null
-                    val pname = allPatientsState.value.firstOrNull { it.id == v.patientIdFk }?.name ?: "Patient"
-                    DueFollowUp(pname, v.followUpDate?.let { java.text.SimpleDateFormat("dd MMM, h:mm a", java.util.Locale).format(java.util.Date(it)) } ?: v.followUpStatus)
+                    val pname = patientsState.value.firstOrNull { it.id == v.patientIdFk }?.name ?: "Patient"
+                    DueFollowUp(pname, v.followUpDate?.let { SimpleDateFormat("dd MMM, h:mm a", Locale.getDefault()).format(Date(it)) } ?: v.followUpStatus)
                 }
                 val recent = recentListState.value.map { RecentPatient(id = it.id.toString(), code = it.patientId, name = it.name, phone = it.phone) }
-                val lastBackup: String? = if (appSettingsState.value.lastBackupAt > 0L) java.text.SimpleDateFormat("dd MMM, h:mm a", java.util.Locale).format(java.util.Date(appSettingsState.value.lastBackupAt)) else null
+                val lastBackup: String? = if (appSettingsState.value.lastBackupAt > 0L) SimpleDateFormat("dd MMM, h:mm a", Locale.getDefault()).format(Date(appSettingsState.value.lastBackupAt)) else null
                 val homeState = HomeUiState(
                     doctorName = appSettingsState.value.profile.doctorName,
                     dateLabel = dateLabel,
                     visitsToday = vm.todayCount.value,
-                    patients = allPatientsState.value.size,
+                    patients = patientsState.value.size,
                     followUps = fupsState.value.size,
                     nextVisit = nextVisit,
                     due = due,

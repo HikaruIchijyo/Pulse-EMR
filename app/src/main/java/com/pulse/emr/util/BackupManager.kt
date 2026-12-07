@@ -322,7 +322,7 @@ object BackupManager {
     }
 
     private fun buildEncryptedBackupBytes(context: Context, settings: SettingsStore): ByteArray {
-        val dbFile = java.io.File(context.getDatabasePath("pulse.db"))
+        val dbFile = context.getDatabasePath("pulse.db")
         val datastore = java.io.File(context.filesDir, "datastore/pulse_settings.preferences_pb")
         val plain = java.io.ByteArrayOutputStream()
         val zip = java.util.zip.ZipOutputStream(plain)
@@ -355,10 +355,10 @@ object BackupManager {
     }
 
     suspend fun syncToDrive(context: Context, accessToken: String, settings: SettingsStore): Result = withContext(Dispatchers.IO) {
-        return try {
+        try {
             val bytes = buildEncryptedBackupBytes(context, settings)
             val boundary = "pulse-boundary-1234"
-            val meta = org.json.JSONObject().apply { put("name", DRIVE_FILE_NAME) }.toString("application/json; charset=UTF-8")
+            val meta = org.json.JSONObject().apply { put("name", DRIVE_FILE_NAME) }.toString()
             val body = java.io.ByteArrayOutputStream()
             body.write(("--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + meta + "\r\n--$boundary\r\nContent-Type: application/octet-stream\r\n\r\n").toByteArray(Charsets.UTF_8))
             body.write(bytes)
@@ -371,7 +371,7 @@ object BackupManager {
     }
 
     suspend fun syncFromDrive(context: Context, accessToken: String, repo: com.pulse.emr.data.Repository): Result = withContext(Dispatchers.IO) {
-        return try {
+        try {
             val listUrl = DRIVE_BASE + "/files?q=name%3D%27" + DRIVE_FILE_NAME + "%27&fields=files(id,name)&pageSize=10"
             val listStream = driveRequest(accessToken, "GET", listUrl)
             val listText = listStream.bufferedReader().use { it.readText() }
