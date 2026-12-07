@@ -6,14 +6,26 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-07
+
+### Fixed
+
+- **Clinical scoring** — criteria are tick boxes again (tap the row or the box),
+  in the scoring screen and in the visit score sheet.
+- **Visit scores** — the editable scores text box is gone; each saved score shows
+  as its own card with a delete action, and new scores are added from the sheet.
+- **Prescription QR** — the divider now sits below the QR, so the code no longer
+  crosses it in the PDF and print view.
+
+## [0.1.1] - 2026-12-07
+
 ### Changed
 
 - **Prescription** — removed the duplicated treatment-plan header/card and added a
   template picker (PHC, Minimal, Modern Card, Classic, Compact) that drives the
   PDF, print and QR views.
-- **Clinical scoring** — every criterion is now a Yes/No dropdown (all start at
-  No). In a visit, picking a score opens the real calculator and its result is
-  added to the prescription.
+- **Clinical scoring** — picking a score in a visit opens the real calculator and
+  its result is added to the prescription.
 - **Settings** — grouped into Clinic, Prescription, Appearance, Data & security,
   Tools and About, with a search field; removed the stale default-refill field.
 - **Navigation** — the bottom bar now appears only on the four main tabs;
