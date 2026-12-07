@@ -16,6 +16,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - **Google Drive sync** — added proper two-way sync: push the local encrypted backup to Google Drive, or pull the latest encrypted backup from Drive and merge it into local data.
+- **Home screen redesign** — new card-based home layout: greeting header, gradient hero card with today's visits and next visit, stat tiles, quick actions, due follow-ups, recent patients and backup status. Driven by a new `HomeUiState`.
 
 ## [0.1.9] - 2026-12-07
 

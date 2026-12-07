@@ -143,12 +143,51 @@ fun PulseNav(vm: PulseViewModel, filledNav: Boolean = true, startDestination: De
         NavHost(navController = nav, startDestination = startDestination.route, modifier = Modifier.fillMaxSize()) {
             composable(Dest.Onboarding.route) { SettingsOnboardingScreen(vm, onDone = { nav.navigate(Dest.Home.route) { popUpTo(Dest.Onboarding.route) { inclusive = true }; launchSingleTop = true } }) }
             composable(Dest.Home.route) {
-                HomeScreen(vm,
+                val allPatientsState = vm.allPatients.collectAsState()
+                val fupsState = vm.followUps.collectAsState()
+                val allVisitsState = vm.allVisits.collectAsState()
+                val recentListState = vm.recentPatients.collectAsState()
+                val appSettingsState = vm.settingsState.collectAsState()
+                val dateLabel = java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale).format(java.util.Date())
+                val startOfDay: Long = java.util.Calendar.getInstance().apply {
+                    set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE_OF_HOUR, 0)
+                    set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                val nextVisit: String? = allVisitsState.value
+                    .filter { it.visit.visitDate >= startOfDay && it.visit.visitDate < startOfDay + 86400000L }
+                    .sortedBy { it.visit.visitDate }
+                    .firstOrNull()
+                    ?.let { "${it.patient.name}, ${java.text.SimpleDateFormat("h:mm a", java.util.Locale).format(java.util.Date(it.visit.visitDate))}" }
+                val due = fupsState.value.mapNotNull { v ->
+                    if (v.followUpStatus.isBlank() || v.followUpStatus == "none") return@mapNotNull null
+                    val pname = allPatientsState.value.firstOrNull { it.id == v.patientIdFk }?.name ?: "Patient"
+                    DueFollowUp(pname, v.followUpDate?.let { java.text.SimpleDateFormat("dd MMM, h:mm a", java.util.Locale).format(java.util.Date(it)) } ?: v.followUpStatus)
+                }
+                val recent = recentListState.value.map { RecentPatient(id = it.id.toString(), code = it.patientId, name = it.name, phone = it.phone) }
+                val lastBackup: String? = if (appSettingsState.value.lastBackupAt > 0L) java.text.SimpleDateFormat("dd MMM, h:mm a", java.util.Locale).format(java.util.Date(appSettingsState.value.lastBackupAt)) else null
+                val homeState = HomeUiState(
+                    doctorName = appSettingsState.value.profile.doctorName,
+                    dateLabel = dateLabel,
+                    visitsToday = vm.todayCount.value,
+                    patients = allPatientsState.value.size,
+                    followUps = fupsState.value.size,
+                    nextVisit = nextVisit,
+                    due = due,
+                    recent = recent,
+                    lastBackup = lastBackup
+                )
+                HomeScreen(homeState,
                     onNewVisit = { activeSheet = "chooser" },
-                    onPatients = { nav.navigate(Dest.Patients.route) { launchSingleTop = true } },
+                    onNewPatient = { activeSheet = "newPatient" },
+                    onPrescriptions = {
+                        val latest = allVisitsState.value.maxByOrNull { it.visit.visitDate }
+                        if (latest != null) nav.navigate(Dest.Prescription.of(latest.visit.id))
+                    },
                     onSchedule = { nav.navigate(Dest.Schedule.route) { launchSingleTop = true } },
-                    onOpenPatient = { nav.navigate(Dest.PatientDetail.of(it)) },
-                    onOpenVisit = { nav.navigate(Dest.Visit.edit(it)) }
+                    onPatients = { nav.navigate(Dest.Patients.route) { launchSingleTop = true } },
+                    onOpenPatient = { pid -> nav.navigate(Dest.PatientDetail.of(pid.toLong())) },
+                    onCall = { },
+                    onBackup = { }
                 )
             }
             composable(Dest.Patients.route) {

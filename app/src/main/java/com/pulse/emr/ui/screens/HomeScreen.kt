@@ -1,133 +1,199 @@
 package com.pulse.emr.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.pulse.emr.ui.PulseViewModel
-import com.pulse.emr.ui.components.*
 import java.text.SimpleDateFormat
 import java.util.*
 
-@Composable
-fun HomeScreen(vm: PulseViewModel, onNewVisit: () -> Unit, onPatients: () -> Unit, onSchedule: () -> Unit, onOpenPatient: (Long) -> Unit, onOpenVisit: (Long) -> Unit) {
-    val patients by vm.recentPatients.collectAsState()
-    val allPatients by vm.patients.collectAsState()
-    val visits by vm.allVisits.collectAsState()
-    val followUps by vm.followUps.collectAsState()
-    val today by vm.todayCount.collectAsState()
-    val settings by vm.settingsState.collectAsState()
-    val df = SimpleDateFormat("dd MMM", Locale.getDefault())
+data class RecentPatient(val id: String, val code: String, val name: String, val phone: String)
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp)) {
+data class DueFollowUp(val name: String, val note: String)
+
+data class HomeUiState(
+    val doctorName: String,
+    val dateLabel: String,            // e.g. "Tuesday, 8 December"
+    val visitsToday: Int,
+    val patients: Int,
+    val followUps: Int,
+    val nextVisit: String? = null,    // e.g. "Saima Bibi, 11:15 am"
+    val due: List<DueFollowUp> = emptyList(),
+    val recent: List<RecentPatient> = emptyList(),
+    val lastBackup: String? = null    // e.g. "Today, 1:30 am"
+)
+
+@Composable
+fun HomeScreen(
+    state: HomeUiState,
+    onNewVisit: () -> Unit, onNewPatient: () -> Unit, onPrescriptions: () -> Unit,
+    onSchedule: () -> Unit, onPatients: () -> Unit,
+    onOpenPatient: (String) -> Unit, onCall: (String) -> Unit, onBackup: () -> Unit
+) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 128.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item { Header(state.doctorName, onSchedule) }
+        item { HeroCard(state.dateLabel, state.visitsToday, state.nextVisit, onNewVisit) }
         item {
-            ScreenHeader(
-                title = settings.profile.clinicName.ifBlank { "Pulse" },
-                subtitle = greet(),
-                trailing = { IconBox(Icons.Rounded.CalendarMonth, "Schedule", onSchedule) }
-            )
-        }
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatCard("Today", today.toString(), Icons.Rounded.Today, Modifier.weight(1f))
-                StatCard("Patients", allPatients.size.toString(), Icons.Rounded.People, Modifier.weight(1f))
-                StatCard("Follow-ups", followUps.size.toString(), Icons.Rounded.EventRepeat, Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StatTile(Icons.Rounded.People, state.patients, "Patients", Modifier.weight(1f))
+                StatTile(Icons.Rounded.EventRepeat, state.followUps, "Follow-ups", Modifier.weight(1f))
             }
         }
+        item { SectionTitle("Quick actions") }
         item {
-            SectionHeader("Quick actions")
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                QuickAction("New visit", Icons.Rounded.AddCircle, onNewVisit, Modifier.weight(1f))
-                QuickAction("Patients", Icons.Rounded.PersonSearch, onPatients, Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuickAction(Icons.Rounded.Add, "New visit", true, onNewVisit, Modifier.weight(1f))
+                QuickAction(Icons.Rounded.PersonAdd, "New patient", false, onNewPatient, Modifier.weight(1f))
+                QuickAction(Icons.Rounded.Description, "Prescriptions", false, onPrescriptions, Modifier.weight(1f))
             }
         }
-        item {
-            SectionHeader("Google Drive")
-            item {
-                PulseCard {
-                    val connected = vm.driveAccessToken.isNotBlank()
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Backup, null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(if (connected) "Google Drive connected" else "Google Drive not connected", fontWeight = FontWeight.Medium, maxLines = 1)
-                            Text(if (connected) "Two-way encrypted sync on" else "Two-way encrypted sync off", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Button(onClick = { vm.syncNow { } }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) { Text("Sync now") }
-                }
-            }
-        }
-        item { SectionHeader("Due follow-ups", if (followUps.isNotEmpty()) "See all" else null, onSchedule) }
-        if (followUps.isEmpty()) {
-            item { PulseCard { Text("No pending follow-ups.", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+        item { SectionTitle("Due follow-ups") }
+        if (state.due.isEmpty()) {
+            item { InfoCard(Icons.Rounded.Check, "All caught up", "No follow-ups due today", Color(0xFF4ADE80)) }
         } else {
-            items(followUps.take(3), key = { it.id }) { v ->
-                val patient = visits.firstOrNull { it.visit.id == v.id }?.patient
-                PulseCard(modifier = Modifier.padding(bottom = 10.dp), onClick = { onOpenVisit(v.id) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(initials(patient?.name ?: "P"))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(patient?.name ?: "Patient", fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("Follow-up: ${v.followUpDate?.let { df.format(Date(it)) } ?: "-"}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        }
-                        StatusChip(v.followUpStatus.replaceFirstChar { it.uppercase() }, statusColor(v.followUpStatus, MaterialTheme.colorScheme))
-                    }
-                }
-            }
+            items(state.due, key = { it.name }) { InfoCard(Icons.Rounded.EventRepeat, it.name, it.note, MaterialTheme.colorScheme.primary) }
         }
-        item { SectionHeader("Recent patients", "All", onPatients) }
-        if (patients.isEmpty()) {
-            item { PulseCard { EmptyState(Icons.Rounded.People, "No patients yet", "Create a patient profile to start recording visits and prescriptions.") } }
-        } else {
+        item { SectionTitle("Recent patients", "See all", onPatients) }
+        items(state.recent, key = { it.id }) { PatientRow(it, { onOpenPatient(it.id) }, { onCall(it.phone) }) }
+        state.lastBackup?.let {
             item {
-                PulseCard {
-                    patients.take(5).forEachIndexed { i, p ->
-                        ListRow(initials(p.name), p.name, "${p.patientId} · ${p.phone.ifBlank { p.gender.ifBlank { "No phone" } }}", onClick = { onOpenPatient(p.id) })
-                        if (i < patients.take(5).lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    }
-                }
+                InfoCard(Icons.Rounded.CloudDone, "Backed up on this phone", it, Color(0xFF4ADE80),
+                    trailing = { TextButton(onBackup) { Text("Back up now") } })
             }
         }
     }
 }
 
 @Composable
-private fun StatCard(label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier) {
-    PulseCard(modifier = modifier) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(8.dp))
-        Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+private fun Header(name: String, onSchedule: () -> Unit) {
+    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Good morning", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        }
+        FilledTonalIconButton(onSchedule, Modifier.size(46.dp), shape = RoundedCornerShape(16.dp)) {
+            Icon(Icons.Rounded.CalendarMonth, "Schedule")
+        }
     }
 }
 
 @Composable
-private fun QuickAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, modifier: Modifier) {
-    Surface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+private fun HeroCard(date: String, visits: Int, next: String?, onNewVisit: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(28.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape)
+            .background(Brush.linearGradient(listOf(c.primary.copy(alpha = 0.30f), c.primaryContainer)))
+            .border(1.dp, c.primary.copy(alpha = 0.28f), shape).padding(20.dp)
+    ) {
+        Text(date, color = c.onPrimaryContainer.copy(alpha = 0.75f), style = MaterialTheme.typography.labelLarge)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("$visits", fontSize = 56.sp, fontWeight = FontWeight.SemiBold, color = c.onPrimaryContainer)
+            Text(if (visits == 1) "visit today" else "visits today", Modifier.padding(start = 8.dp, bottom = 10.dp),
+                color = c.onPrimaryContainer.copy(alpha = 0.8f))
+        }
+        Text(next?.let { "Next: $it" } ?: "Your day is clear", color = c.onPrimaryContainer.copy(alpha = 0.8f))
+        Spacer(Modifier.height(16.dp))
+        Button(onNewVisit) {
+            Icon(Icons.Rounded.Add, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("Start a visit")
+        }
+    }
+}
+
+@Composable
+private fun StatTile(icon: ImageVector, value: Int, label: String, modifier: Modifier) {
+    val c = MaterialTheme.colorScheme
+    Surface(modifier, RoundedCornerShape(22.dp), c.surfaceContainer, border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant)) {
+        Column(Modifier.padding(14.dp)) {
+            IconChip(icon, c.primary)
+            Spacer(Modifier.height(10.dp))
+            Text("$value", fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+            Text(label, color = c.onSurfaceVariant, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun QuickAction(icon: ImageVector, label: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val c = MaterialTheme.colorScheme
+    Surface(onClick, modifier, shape = RoundedCornerShape(22.dp),
+        color = if (primary) c.primary else c.primaryContainer,
+        contentColor = if (primary) c.onPrimary else c.primary) {
+        Column(Modifier.padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(icon, null, Modifier.size(26.dp))
+            Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun InfoCard(icon: ImageVector, title: String, subtitle: String, tint: Color, trailing: @Composable (() -> Unit)? = null) {
+    val c = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), RoundedCornerShape(22.dp), c.surfaceContainer, border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(10.dp))
-            Text(label, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            IconChip(icon, tint, CircleShape)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) { Text(title); Text(subtitle, color = c.onSurfaceVariant, fontSize = 13.sp) }
+            trailing?.invoke()
         }
     }
 }
 
-private fun greet(): String {
-    val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-    return when { h < 12 -> "Good morning"; h < 17 -> "Good afternoon"; else -> "Good evening" }
+@Composable
+private fun PatientRow(p: RecentPatient, onOpen: () -> Unit, onCall: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Surface(onClick = onOpen, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = c.surfaceContainer,
+        border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant)) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(46.dp).clip(CircleShape).background(Brush.linearGradient(listOf(c.primary, c.primaryContainer))),
+                contentAlignment = Alignment.Center
+            ) { Text(p.name.take(1).uppercase(), color = c.onPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(p.name)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(p.code, fontSize = 11.5.sp, color = c.onSurfaceVariant,
+                        modifier = Modifier.clip(CircleShape).background(c.surfaceContainerHigh).padding(horizontal = 8.dp, vertical = 2.dp))
+                    Text(p.phone, Modifier.padding(start = 6.dp), fontSize = 13.sp, color = c.onSurfaceVariant)
+                }
+            }
+            FilledTonalIconButton(onCall, shape = RoundedCornerShape(14.dp)) { Icon(Icons.Rounded.Call, "Call ${p.name}") }
+        }
+    }
+}
+
+@Composable
+private fun IconChip(icon: ImageVector, tint: Color, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(13.dp)) {
+    Box(Modifier.size(38.dp).clip(shape).background(tint.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+    }
+}
+
+@Composable
+private fun SectionTitle(title: String, action: String? = null, onAction: () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        if (action != null) TextButton(onAction) { Text(action) }
+    }
 }
