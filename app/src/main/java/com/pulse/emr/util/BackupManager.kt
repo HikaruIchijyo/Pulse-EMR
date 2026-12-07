@@ -293,6 +293,39 @@ object BackupManager {
                 .also { tmp.delete() }
         }
 
+    /** Latest backup file in a SAF folder (by last modified), or null. */
+    fun latestBackupInFolder(context: Context, treeUri: Uri): DocumentFile? {
+        val tree = DocumentFile.fromTreeUri(context, treeUri) ?: return null
+        return tree.listFiles()
+            .filter { it.isFile && isBackupFile(it.name) }
+            .maxByOrNull { it.lastModified() }
+    }
+
+    /**
+     * Two-way sync via a SAF folder (works with Google Drive folders picked in the system picker,
+     * no Google sign-in / no Cloud Console needed).
+     * 1) If a backup exists in the folder, merge it into local data (keeps existing).
+     * 2) Write a fresh encrypted backup to the folder.
+     */
+    suspend fun syncWithFolder(context: Context, treeUri: Uri, settings: SettingsStore, repo: com.pulse.emr.data.Repository): Result =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                persistPermission(context, treeUri)
+                val latest = latestBackupInFolder(context, treeUri)
+                val mergeMsg = if (latest != null) {
+                    val merged = mergeIntoCurrent(context, latest.uri, repo)
+                    if (!merged.ok) return@withContext Result(false, "Sync stopped: ${merged.message}")
+                    merged.message
+                } else {
+                    "No existing backup found in folder (first sync)."
+                }
+                val up = backupNow(context, treeUri, settings)
+                if (!up.ok) return@withContext Result(false, "Merged from folder, but upload failed: ${up.message}")
+                val prefix = if (latest != null) "Two-way sync complete. " else "Sync complete. "
+                Result(true, prefix + mergeMsg.replace("Merge complete. ", "Merged: ") + " " + up.message)
+            }.getOrElse { e -> Result(false, "Folder sync failed: ${e.message ?: "unknown error"}") }
+        }
+
     // ---- Google Drive two-way sync (encrypted local <-> Drive backups) ----
 
     private const val DRIVE_BASE = "https://www.googleapis.com/drive/v3"

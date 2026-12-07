@@ -157,6 +157,14 @@ class PulseViewModel(
          .onFailure { withContext(Dispatchers.Main) { onDone(BackupManager.Result(false, "Delete failed: ${it.message}")) } }
     }
 
+    fun syncWithFolder(onDone: (BackupManager.Result) -> Unit) = viewModelScope.launch {
+        val uri = settings.backupFolderUri() ?: run {
+            onDone(BackupManager.Result(false, "Choose a backup folder first (you can pick Google Drive)."))
+            return@launch
+        }
+        onDone(BackupManager.syncWithFolder(appContext, uri, settings, repo))
+    }
+
     private suspend fun freshDriveToken(fallback: String? = null): String? {
         val refreshed = withContext(Dispatchers.IO) {
             val acct = com.google.android.gms.auth.api.signin.GoogleSignIn.getLastSignedInAccount(appContext)

@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.15
+
+- SAF folder sync (no Google Cloud/sign-in): pick a Google Drive folder (or any folder) and use two-way Sync now (merge from folder, then back up). No OAuth/console setup needed.
+- Google account sign-in kept as optional/advanced.
+
 ## v0.1.14
 
 - Fixed Google sign-in error reporting (copyable, actionable message; error 10/DEVELOPER_ERROR explains OAuth console setup).

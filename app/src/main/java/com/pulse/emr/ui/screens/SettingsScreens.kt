@@ -111,12 +111,18 @@ fun SettingsHomeScreen(vm: PulseViewModel, onOpen: (Dest) -> Unit) {
                     Icon(Icons.Rounded.CloudDone, null, tint = if (settings.driveEmail.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Google Drive", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                        Text("Backup & sync", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                        val syncStatus = when {
+                            settings.backupFolderUri.isNotBlank() && settings.driveEmail.isNotBlank() -> "Folder: ${settings.backupFolderName.ifBlank { "selected" }} • Google: ${settings.driveEmail}"
+                            settings.backupFolderUri.isNotBlank() -> "Folder: ${settings.backupFolderName.ifBlank { "selected" }} (no sign-in needed)"
+                            settings.driveEmail.isNotBlank() -> "Google connected as ${settings.driveEmail}"
+                            else -> "Not set up • tap to choose folder or sign in"
+                        }
                         Text(
-                            if (settings.driveEmail.isNotBlank()) "Connected as ${settings.driveEmail}" else "Not connected • tap to sign in",
+                            syncStatus,
                             fontSize = 12.sp,
-                            color = if (settings.driveEmail.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
+                            color = if (settings.backupFolderUri.isNotBlank() || settings.driveEmail.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2
                         )
                     }
                     Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -373,7 +379,7 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
         val api = e as? com.google.android.gms.common.api.ApiException
         val code = api?.statusCode
         val codeName = when (code) {
-            10 -> "DEVELOPER_ERROR (10): Google OAuth is not configured for this app. In Google Cloud Console add an Android OAuth 2.0 client for package com.pulse.emr with your signing SHA-1, enable the Drive API, and configure the OAuth consent screen."
+            10 -> "DEVELOPER_ERROR (10): This app build is not registered for Google OAuth (developer must add an Android OAuth client for package com.pulse.emr + this build's SHA-1 in Google Cloud Console once). Users do NOT need to do this. No-setup alternative: use 'Choose folder' backup and select Google Drive in the folder picker (no sign-in needed)."
             12501 -> "SIGN_IN_CANCELLED (12501): You cancelled sign-in."
             12500 -> "SIGN_IN_FAILED (12500): Google Play services sign-in failed. Update Google Play services and try again."
             7 -> "NETWORK_ERROR (7): Network problem. Check internet and try again."
@@ -560,8 +566,54 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
                     Icon(Icons.Rounded.CloudSync, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Google Drive sync", fontWeight = FontWeight.SemiBold)
-                        Text("Two-way encrypted sync (merge from Drive, then upload latest).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Google Drive folder sync (no sign-in)", fontWeight = FontWeight.SemiBold)
+                        Text("Two-way encrypted sync using a folder you pick. No Google Cloud setup, no password.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Text("Recommended: tap “Choose folder” above and select Google Drive in the folder picker. Then use Sync now.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = { folderPicker.launch(null) },
+                        enabled = !busy,
+                        modifier = Modifier.weight(1f)
+                    ) { Text(if (settings.backupFolderUri.isBlank()) "Choose Drive folder" else "Change folder") }
+                    Button(
+                        onClick = {
+                            busy = true
+                            status = "Syncing folder (merge then backup)…"
+                            vm.syncWithFolder { r -> busy = false; status = r.message }
+                        },
+                        enabled = !busy && settings.backupFolderUri.isNotBlank(),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.Sync, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Sync now")
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Works with Google Drive, local storage, or any folder. Sync merges the latest backup from the folder into this device, then saves a fresh encrypted backup back to the folder.",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        item {
+            PulseCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.AccountCircle, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Google account sign-in (optional / advanced)", fontWeight = FontWeight.SemiBold)
+                        Text("Direct Drive API sync. Only works if this app build is registered for Google OAuth (developer setup).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -582,10 +634,10 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (settings.driveAccessToken.isBlank()) {
-                        Button(
+                        OutlinedButton(
                             onClick = { signInLauncher.launch(googleClient.signInIntent) },
                             enabled = !busy,
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             Icon(Icons.Rounded.Login, null)
@@ -622,32 +674,9 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
                         }
                     }
                 }
-
-                if (settings.driveAccessToken.isNotBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                busy = true; status = "Uploading to Google Drive…"
-                                vm.syncToDrive { r -> busy = false; status = r.message }
-                            },
-                            enabled = !busy,
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Upload") }
-                        OutlinedButton(
-                            onClick = {
-                                busy = true; status = "Downloading from Google Drive…"
-                                vm.syncFromDrive { r -> busy = false; status = r.message }
-                            },
-                            enabled = !busy,
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Download & merge") }
-                    }
-                }
-
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Sign in with your Google account (OAuth). Pick your device account, allow Drive access, and you're connected — no manual token or password. Sync is two-way and encrypted.",
+                    "Optional. Requires developer OAuth setup. If it fails with error 10, use the folder sync above instead (no setup).",
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
