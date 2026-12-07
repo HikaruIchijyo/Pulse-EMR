@@ -6,6 +6,17 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-07
+
+### Added
+
+- **Onboarding** — one-time welcome flow: name & designation (Owner / Doctor / Reception, with optional doctor details when Doctor), clinic & hospital details, then Start. Runs once per install and is skippable.
+- **Home screen content** — added a Google Drive card showing sync status and a Sync now action.
+
+### Changed
+
+- **Google Drive sync** — added proper two-way sync: push the local encrypted backup to Google Drive, or pull the latest encrypted backup from Drive and merge it into local data.
+
 ## [0.1.9] - 2026-12-07
 
 ### Added

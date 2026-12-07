@@ -2,6 +2,7 @@ package com.pulse.emr.ui
 
 sealed class Dest(val route: String) {
     data object Home : Dest("home")
+    data object Onboarding : Dest("onboarding")
     data object Patients : Dest("patients")
     data object Schedule : Dest("schedule")
     data object Settings : Dest("settings")

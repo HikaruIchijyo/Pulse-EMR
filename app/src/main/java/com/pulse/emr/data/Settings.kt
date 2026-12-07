@@ -36,7 +36,10 @@ data class DoctorProfile(
     val phcReg: String = "",
     val phcRl: String = "",
     val clinicTimings: String = "",
-    val defaultRefill: String = "0"
+    val defaultRefill: String = "0",
+    val designation: String = "",
+    val hospitalName: String = "",
+    val hospitalAddress: String = ""
 )
 
 data class AppSettings(
@@ -55,7 +58,10 @@ data class AppSettings(
     val backupCount: Int = 0,
     val appLockEnabled: Boolean = false,
     val disabledScores: Set<String> = emptySet(),
-    val backupDefaultAction: BackupAction = BackupAction.Merge
+    val backupDefaultAction: BackupAction = BackupAction.Merge,
+    val onboardingDone: Boolean = false,
+    val driveAccessToken: String = "",
+    val driveEmail: String = ""
 )
 
 class SettingsStore(private val context: Context) {
@@ -75,6 +81,9 @@ class SettingsStore(private val context: Context) {
         val PHCRL = stringPreferencesKey("phcrl")
         val TIMINGS = stringPreferencesKey("timings")
         val REFILL = stringPreferencesKey("refill")
+        val DESIGNATION = stringPreferencesKey("designation")
+        val HOSPITAL = stringPreferencesKey("hospital")
+        val HOSPITAL_ADDR = stringPreferencesKey("hospital_address")
         val BACKUP_URI = stringPreferencesKey("backup_uri")
         val BACKUP_NAME = stringPreferencesKey("backup_name")
         val AUTO_BACKUP = booleanPreferencesKey("auto_backup")
@@ -86,6 +95,9 @@ class SettingsStore(private val context: Context) {
         val APP_LOCK = booleanPreferencesKey("app_lock")
         val SCORES_DISABLED = stringSetPreferencesKey("scores_disabled")
         val BACKUP_ACTION = stringPreferencesKey("backup_action")
+        val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+        val DRIVE_TOKEN = stringPreferencesKey("drive_token")
+        val DRIVE_EMAIL = stringPreferencesKey("drive_email")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -105,7 +117,10 @@ class SettingsStore(private val context: Context) {
                 phcReg = p[K.PHC] ?: "",
                 phcRl = p[K.PHCRL] ?: "",
                 clinicTimings = p[K.TIMINGS] ?: "",
-                defaultRefill = p[K.REFILL] ?: "0"
+                defaultRefill = p[K.REFILL] ?: "0",
+                designation = p[K.DESIGNATION] ?: "",
+                hospitalName = p[K.HOSPITAL] ?: "",
+                hospitalAddress = p[K.HOSPITAL_ADDR] ?: ""
             ),
             backupFolderUri = p[K.BACKUP_URI] ?: "",
             backupFolderName = p[K.BACKUP_NAME] ?: "",
@@ -119,7 +134,10 @@ class SettingsStore(private val context: Context) {
             appLockEnabled = p[K.APP_LOCK] ?: false,
             disabledScores = p[K.SCORES_DISABLED] ?: emptySet(),
             backupDefaultAction = runCatching { BackupAction.valueOf(p[K.BACKUP_ACTION] ?: "Merge") }
-                .getOrDefault(BackupAction.Merge)
+                .getOrDefault(BackupAction.Merge),
+            onboardingDone = p[K.ONBOARDING_DONE] ?: false,
+            driveAccessToken = p[K.DRIVE_TOKEN] ?: "",
+            driveEmail = p[K.DRIVE_EMAIL] ?: ""
         )
     }
 
@@ -142,6 +160,9 @@ class SettingsStore(private val context: Context) {
     suspend fun setBackupCount(count: Int) { context.dataStore.edit { it[K.BACKUP_COUNT] = count.coerceAtLeast(0) } }
     suspend fun setAppLockEnabled(enabled: Boolean) { context.dataStore.edit { it[K.APP_LOCK] = enabled } }
     suspend fun setBackupDefaultAction(action: BackupAction) { context.dataStore.edit { it[K.BACKUP_ACTION] = action.name } }
+    suspend fun setOnboardingDone(enabled: Boolean) { context.dataStore.edit { it[K.ONBOARDING_DONE] = enabled } }
+    suspend fun setDriveAccessToken(token: String) { context.dataStore.edit { it[K.DRIVE_TOKEN] = token } }
+    suspend fun setDriveEmail(email: String) { context.dataStore.edit { it[K.DRIVE_EMAIL] = email } }
 
     suspend fun setScoreEnabled(key: String, enabled: Boolean) {
         context.dataStore.edit { p ->
@@ -156,6 +177,7 @@ class SettingsStore(private val context: Context) {
             it[K.PMDC] = p.pmdc; it[K.CLINIC] = p.clinicName; it[K.ADDR] = p.clinicAddress
             it[K.CONTACT] = p.clinicContact; it[K.PHC] = p.phcReg; it[K.PHCRL] = p.phcRl
             it[K.TIMINGS] = p.clinicTimings; it[K.REFILL] = p.defaultRefill
+            it[K.DESIGNATION] = p.designation; it[K.HOSPITAL] = p.hospitalName; it[K.HOSPITAL_ADDR] = p.hospitalAddress
         }
     }
 }

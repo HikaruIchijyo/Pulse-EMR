@@ -26,6 +26,8 @@ class PulseViewModel(
     val symptoms = repo.symptoms().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val diagnoses = repo.diagnoses().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val customScores = repo.customScores().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val driveAccessToken = settingsState.map { it.driveAccessToken }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+    val driveEmail = settingsState.map { it.driveEmail }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
 
     private val _query = MutableStateFlow("")
     val query = _query.asStateFlow()
@@ -101,6 +103,13 @@ class PulseViewModel(
     fun setAppLockEnabled(enabled: Boolean) = viewModelScope.launch { settings.setAppLockEnabled(enabled) }
     fun setScoreEnabled(key: String, enabled: Boolean) = viewModelScope.launch { settings.setScoreEnabled(key, enabled) }
     fun setBackupDefaultAction(action: BackupAction) = viewModelScope.launch { settings.setBackupDefaultAction(action) }
+    fun setOnboardingDone(enabled: Boolean) = viewModelScope.launch { settings.setOnboardingDone(enabled) }
+    fun setDriveAccessToken(token: String) = viewModelScope.launch { settings.setDriveAccessToken(token) }
+    fun setDriveEmail(email: String) = viewModelScope.launch { settings.setDriveEmail(email) }
+    fun completeOnboarding(profile: DoctorProfile) = viewModelScope.launch {
+        settings.saveProfile(profile)
+        settings.setOnboardingDone(true)
+    }
     fun refreshBackupInfo() = viewModelScope.launch {
         val s = settings.settings.first()
         val uri = runCatching { Uri.parse(s.backupFolderUri) }.getOrNull() ?: return@launch
@@ -134,6 +143,27 @@ class PulseViewModel(
 
     fun mergeBackup(uri: Uri, onResult: (BackupManager.Result) -> Unit) = viewModelScope.launch {
         onResult(BackupManager.mergeIntoCurrent(appContext, uri, repo))
+    }
+
+    fun syncToDrive(onResult: (BackupManager.Result) -> Unit) = viewModelScope.launch {
+        val s = settings.settings.first()
+        val token = s.driveAccessToken.trim()
+        if (token.isBlank()) { onResult(BackupManager.Result(false, "Connect Google Drive first.")); return@launch }
+        onResult(BackupManager.syncToDrive(appContext, token, settings))
+    }
+
+    fun syncFromDrive(onResult: (BackupManager.Result) -> Unit) = viewModelScope.launch {
+        val s = settings.settings.first()
+        val token = s.driveAccessToken.trim()
+        if (token.isBlank()) { onResult(BackupManager.Result(false, "Connect Google Drive first.")); return@launch }
+        onResult(BackupManager.syncFromDrive(appContext, token, repo))
+    }
+
+    fun syncNow(onResult: (BackupManager.Result) -> Unit) = viewModelScope.launch {
+        syncFromDrive { r ->
+            if (r.ok) syncToDrive { r2 -> onResult(r2) }
+            else onResult(r)
+        }
     }
 
     companion object {

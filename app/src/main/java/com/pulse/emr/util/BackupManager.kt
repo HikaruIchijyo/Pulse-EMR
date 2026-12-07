@@ -292,4 +292,123 @@ object BackupManager {
             }.getOrElse { e -> Result(false, "Merge failed: ${e.message ?: "unknown error"}") }
                 .also { tmp.delete() }
         }
+
+    // ---- Google Drive two-way sync (encrypted local <-> Drive backups) ----
+
+    private const val DRIVE_BASE = "https://www.googleapis.com/drive/v3"
+    private const val DRIVE_FILE_NAME = "pulse-drive-backup"
+
+    fun encrypt(plain: ByteArray): ByteArray {
+        val salt = randomBytes(SALT_LEN)
+        val iv = randomBytes(IV_LEN)
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, deriveKey(salt), javax.crypto.spec.GCMParameterSpec(128, iv))
+        val ct = cipher.doFinal(plain)
+        val out = ByteArray(salt.size + iv.size + ct.size)
+        System.arraycopy(salt, 0, out, 0, salt.size)
+        System.arraycopy(iv, 0, out, salt.size, iv.size)
+        System.arraycopy(ct, 0, out, salt.size + iv.size, ct.size)
+        return out
+    }
+
+    fun decrypt(enc: ByteArray): ByteArray {
+        if (enc.size < SALT_LEN + IV_LEN) throw java.io.IOException("Bad backup envelope")
+        val salt = enc.copyOfRange(0, SALT_LEN)
+        val iv = enc.copyOfRange(SALT_LEN, SALT_LEN + IV_LEN)
+        val ct = enc.copyOfRange(SALT_LEN + IV_LEN, enc.size)
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(javax.crypto.Cipher.DECRYPT_MODE, deriveKey(salt), javax.crypto.spec.GCMParameterSpec(128, iv))
+        return cipher.doFinal(ct)
+    }
+
+    private fun buildEncryptedBackupBytes(context: Context, settings: SettingsStore): ByteArray {
+        val dbFile = java.io.File(context.getDatabasePath("pulse.db"))
+        val datastore = java.io.File(context.filesDir, "datastore/pulse_settings.preferences_pb")
+        val plain = java.io.ByteArrayOutputStream()
+        val zip = java.util.zip.ZipOutputStream(plain)
+        fun put(entry: String, file: java.io.File) {
+            if (file.exists()) {
+                zip.putNextEntry(java.util.zip.ZipEntry(entry))
+                file.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
+        put("pulse.db", dbFile)
+        put("pulse.db-wal", java.io.File(dbFile.path + "-wal"))
+        put("pulse.db-shm", java.io.File(dbFile.path + "-shm"))
+        put("settings.preferences_pb", datastore)
+        zip.close()
+        return encrypt(plain.toByteArray())
+    }
+
+    private fun driveRequest(token: String, method: String, url: String, body: ByteArray? = null, contentType: String = "application/json"): java.io.InputStream {
+        val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        conn.requestMethod = method
+        conn.connectTimeout = 15000
+        conn.readTimeout = 30000
+        conn.setRequestProperty("Authorization", "Bearer $token")
+        conn.setRequestProperty("ContentType", contentType)
+        if (body != null) { conn.doOutput = true; conn.setFixedLengthStreamingMode(body.size.toLong()); conn.outputStream.use { it.write(body) } }
+        val code = conn.responseCode
+        if (code !in 200..299) { val err = conn.errorStream?.readBytes() ?: ByteArray(0); throw java.io.IOException("Drive API error $code: ${String(err, Charsets.UTF_8)}") }
+        return conn.inputStream
+    }
+
+    suspend fun syncToDrive(context: Context, accessToken: String, settings: SettingsStore): Result = withContext(Dispatchers.IO) {
+        return try {
+            val bytes = buildEncryptedBackupBytes(context, settings)
+            val boundary = "pulse-boundary-1234"
+            val meta = org.json.JSONObject().apply { put("name", DRIVE_FILE_NAME) }.toString("application/json; charset=UTF-8")
+            val body = java.io.ByteArrayOutputStream()
+            body.write(("--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + meta + "\r\n--$boundary\r\nContent-Type: application/octet-stream\r\n\r\n").toByteArray(Charsets.UTF_8))
+            body.write(bytes)
+            body.write(("\r\n--$boundary--\r\n").toByteArray(Charsets.UTF_8))
+            val bodyBytes = body.toByteArray()
+            val url = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart"
+            driveRequest(accessToken, "POST", url, bodyBytes, "multipart/related; boundary=$boundary")
+            Result(true, "Uploaded encrypted backup to Google Drive.")
+        } catch (e: Exception) { Result(false, "Drive upload failed: ${e.message ?: "unknown error"}") }
+    }
+
+    suspend fun syncFromDrive(context: Context, accessToken: String, repo: com.pulse.emr.data.Repository): Result = withContext(Dispatchers.IO) {
+        return try {
+            val listUrl = DRIVE_BASE + "/files?q=name%3D%27" + DRIVE_FILE_NAME + "%27&fields=files(id,name)&pageSize=10"
+            val listStream = driveRequest(accessToken, "GET", listUrl)
+            val listText = listStream.bufferedReader().use { it.readText() }
+            val arr = org.json.JSONArray(listText)
+            val id = if (arr.length() > 0) arr.getJSONObject(0).getString("id") else null
+            if (id == null) return@withContext Result(false, "No Drive backup found.")
+            val dl = driveRequest(accessToken, "GET", DRIVE_BASE + "/files/" + id + "?alt=media")
+            val enc = dl.readBytes()
+            val plain = decrypt(enc)
+            val zipFile = java.io.File(context.cacheDir, "pulse-drive-${System.currentTimeMillis()}.zip")
+            zipFile.outputStream().use { it.write(plain) }
+            java.io.FileInputStream(zipFile).use { input -> mergeFromBackupStream(context, input, repo) }
+            zipFile.delete()
+            Result(true, "Synced from Google Drive.")
+        } catch (e: Exception) { Result(false, "Drive sync failed: ${e.message ?: "unknown error"}") }
+    }
+
+    suspend fun mergeFromBackupStream(context: Context, raw: java.io.InputStream, repo: com.pulse.emr.data.Repository): Result =
+        withContext(Dispatchers.IO) {
+            val tmp = java.io.File(context.cacheDir, "pulse-merge-${System.currentTimeMillis()}.db")
+            runCatching {
+                var restoredDb = false
+                val input = maybeDecrypt(raw)
+                java.util.zip.ZipInputStream(input).use { zip ->
+                    var entry = zip.nextEntry
+                    while (entry != null) {
+                        if (entry.name == "pulse.db") { tmp.outputStream().use { out -> zip.copyTo(out) }; restoredDb = true }
+                        zip.closeEntry()
+                        entry = zip.nextEntry
+                    }
+                }
+                if (!restoredDb || !tmp.exists()) return@withContext Result(false, "That file is not a Pulse backup (pulse.db missing).")
+                val db = android.database.sqlite.SQLiteDatabase.openDatabase(tmp.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY)
+                val result = repo.mergeFromBackupDb(db)
+                db.close()
+                Result(true, "Merge complete. Added ${result.patientsAdded} patient(s), ${result.visitsAdded} visit(s), ${result.prescriptionsAdded} prescription(s), ${result.rxAdded} medicine line(s), ${result.medicinesAdded} medicine(s), ${result.symptomsAdded} symptom(s), ${result.diagnosesAdded} diagnosis(es), ${result.customScoresAdded} score(s). Existing data was kept.")
+            }.getOrElse { e -> Result(false, "Merge failed: ${e.message ?: "unknown error"}") }
+                .also { tmp.delete() }
+        }
 }

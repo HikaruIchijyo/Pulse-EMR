@@ -612,6 +612,78 @@ fun SettingsDiagnosesScreen(vm: PulseViewModel, onBack: () -> Unit) {
 }
 
 @Composable
+fun SettingsOnboardingScreen(vm: PulseViewModel, onDone: () -> Unit) {
+    var doctorName by remember { mutableStateOf("") }
+    var designation by remember { mutableStateOf("") }
+    var qualification by remember { mutableStateOf("") }
+    var specialization by remember { mutableStateOf("") }
+    var pmdc by remember { mutableStateOf("") }
+    var clinicName by remember { mutableStateOf("") }
+    var clinicAddress by remember { mutableStateOf("") }
+    var hospitalName by remember { mutableStateOf("") }
+    var hospitalAddress by remember { mutableStateOf("") }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDone) { Text("Skip", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        ScreenHeader("Welcome to Pulse", "Set up your clinic profile")
+        PulseCard {
+            Text("Your name & designation", fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(8.dp))
+            Field("Your name", doctorName, { doctorName = it })
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf("Owner", "Doctor", "Reception").forEach { d ->
+                    FilterChip(selected = designation == d, onClick = { designation = d }, label = { Text(d) })
+                }
+            }
+            if (designation == "Doctor") {
+                Spacer(Modifier.height(8.dp))
+                Field("Qualification", qualification, { qualification = it })
+                Spacer(Modifier.height(8.dp))
+                Field("Specialization", specialization, { specialization = it })
+                Spacer(Modifier.height(8.dp))
+                Field("PMDC / Reg no.", pmdc, { pmdc = it })
+            }
+        }
+        PulseCard {
+            Text("Clinic & hospital details", fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(8.dp))
+            Field("Clinic name", clinicName, { clinicName = it })
+            Spacer(Modifier.height(8.dp))
+            Field("Clinic address", clinicAddress, { clinicAddress = it })
+            Spacer(Modifier.height(8.dp))
+            Field("Hospital name", hospitalName, { hospitalName = it })
+            Spacer(Modifier.height(8.dp))
+            Field("Hospital address", hospitalAddress, { hospitalAddress = it })
+        }
+        Button(
+            onClick = {
+                val profile = vm.settingsState.value.profile.copy(
+                    doctorName = doctorName.trim(),
+                    designation = designation.trim(),
+                    qualification = qualification.trim(),
+                    specialization = specialization.trim(),
+                    pmdc = pmdc.trim(),
+                    clinicName = clinicName.trim(),
+                    clinicAddress = clinicAddress.trim(),
+                    hospitalName = hospitalName.trim(),
+                    hospitalAddress = hospitalAddress.trim()
+                )
+                vm.completeOnboarding(profile)
+                onDone()
+            },
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(16.dp)
+        ) { Text("Start") }
+    }
+}
+
+@Composable
 fun SettingsMedicinesScreen(vm: PulseViewModel, onBack: () -> Unit) {
     val medicines by vm.medicines.collectAsState()
     var query by remember { mutableStateOf("") }

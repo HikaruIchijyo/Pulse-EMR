@@ -46,6 +46,7 @@ class MainActivity : FragmentActivity() {
         setContent {
             val vm: PulseViewModel = viewModel(factory = PulseViewModel.factory(app.repository, app.settings, app))
             val settings by vm.settingsState.collectAsState()
+            val startDestination = if (settings.onboardingDone) Dest.Home else Dest.Onboarding
             var unlocked by remember { mutableStateOf(false) }
             var authError by remember { mutableStateOf<String?>(null) }
             var promptedForLock by remember { mutableStateOf(false) }
@@ -83,7 +84,7 @@ class MainActivity : FragmentActivity() {
             PulseTheme(settings.themeMode, settings.accent) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     if (!settings.appLockEnabled || unlocked) {
-                        PulseNav(vm, filledNav = settings.filledNav)
+                        PulseNav(vm, filledNav = settings.filledNav, startDestination = startDestination)
                     } else {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
@@ -104,7 +105,7 @@ class MainActivity : FragmentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PulseNav(vm: PulseViewModel, filledNav: Boolean = true) {
+fun PulseNav(vm: PulseViewModel, filledNav: Boolean = true, startDestination: Dest = Dest.Home) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route ?: Dest.Home.route
@@ -128,6 +129,7 @@ fun PulseNav(vm: PulseViewModel, filledNav: Boolean = true) {
         route == Dest.SettingsDiagnoses.route -> Dest.SettingsDiagnoses
         route == Dest.SettingsTools.route -> Dest.SettingsTools
         route == Dest.SettingsAbout.route -> Dest.SettingsAbout
+        route == Dest.Onboarding.route -> Dest.Onboarding
         else -> Dest.Home
     }
 
@@ -138,7 +140,8 @@ fun PulseNav(vm: PulseViewModel, filledNav: Boolean = true) {
     fun closeAllSheets() { activeSheet = null }
 
     Box(Modifier.fillMaxSize()) {
-        NavHost(navController = nav, startDestination = Dest.Home.route, modifier = Modifier.fillMaxSize()) {
+        NavHost(navController = nav, startDestination = startDestination.route, modifier = Modifier.fillMaxSize()) {
+            composable(Dest.Onboarding.route) { SettingsOnboardingScreen(vm, onDone = { nav.navigate(Dest.Home.route) { popUpTo(Dest.Onboarding.route) { inclusive = true }; launchSingleTop = true } }) }
             composable(Dest.Home.route) {
                 HomeScreen(vm,
                     onNewVisit = { activeSheet = "chooser" },

@@ -53,6 +53,24 @@ fun HomeScreen(vm: PulseViewModel, onNewVisit: () -> Unit, onPatients: () -> Uni
                 QuickAction("Patients", Icons.Rounded.PersonSearch, onPatients, Modifier.weight(1f))
             }
         }
+        item {
+            SectionHeader("Google Drive")
+            item {
+                PulseCard {
+                    val connected = vm.driveAccessToken.isNotBlank()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Backup, null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(if (connected) "Google Drive connected" else "Google Drive not connected", fontWeight = FontWeight.Medium, maxLines = 1)
+                            Text(if (connected) "Two-way encrypted sync on" else "Two-way encrypted sync off", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Button(onClick = { vm.syncNow { } }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) { Text("Sync now") }
+                }
+            }
+        }
         item { SectionHeader("Due follow-ups", if (followUps.isNotEmpty()) "See all" else null, onSchedule) }
         if (followUps.isEmpty()) {
             item { PulseCard { Text("No pending follow-ups.", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
