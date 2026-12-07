@@ -4,6 +4,22 @@ All notable changes to **Pulse EMR** are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **Prescription** — removed the duplicated treatment-plan header/card and added a
+  template picker (PHC, Minimal, Modern Card, Classic, Compact) that drives the
+  PDF, print and QR views.
+- **Clinical scoring** — every criterion is now a Yes/No dropdown (all start at
+  No). In a visit, picking a score opens the real calculator and its result is
+  added to the prescription.
+- **Settings** — grouped into Clinic, Prescription, Appearance, Data & security,
+  Tools and About, with a search field; removed the stale default-refill field.
+- **Navigation** — the bottom bar now appears only on the four main tabs;
+  patient, visit, prescription, scoring and settings subpages are full-screen.
+- **Visit history** — each row reads `Visit N · <complaint> · <diagnosis>`.
+
 ## [0.1] - 2026-12-07
 
 First public pre-release of Pulse EMR — a fully offline, local-first electronic

@@ -67,11 +67,18 @@ fun PatientDetailScreen(vm: PulseViewModel, patientId: Long, onBack: () -> Unit,
             items(visits) { vw ->
                 val v = vw.visit
                 PulseCard(modifier = Modifier.padding(bottom = 10.dp), onClick = { onOpenVisit(v.id) }) {
+                    val visitSummary = listOfNotNull(
+                        v.presentingComplaints.ifBlank { null },
+                        v.provisionalDiagnosis.ifBlank { null }
+                    ).joinToString(" · ")
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Visit #${v.visitNumber}", fontWeight = FontWeight.Medium)
+                            Text(
+                                if (visitSummary.isBlank()) "Visit ${v.visitNumber}" else "Visit ${v.visitNumber} · $visitSummary",
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 2
+                            )
                             Text(df.format(Date(v.visitDate)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (v.provisionalDiagnosis.isNotBlank()) Text(v.provisionalDiagnosis, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
                         if (v.followUpStatus != "none") StatusChip(v.followUpStatus.replaceFirstChar { it.uppercase() }, statusColor(v.followUpStatus, MaterialTheme.colorScheme))
                         Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

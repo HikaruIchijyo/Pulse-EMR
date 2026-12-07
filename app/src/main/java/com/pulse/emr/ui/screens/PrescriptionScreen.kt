@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pulse.emr.data.Letterhead
 import com.pulse.emr.data.RxItem
 import com.pulse.emr.ui.PulseViewModel
 import com.pulse.emr.ui.components.*
@@ -40,6 +41,7 @@ fun PrescriptionScreen(vm: PulseViewModel, visitId: Long, onBack: () -> Unit) {
     var patient by remember { mutableStateOf<com.pulse.emr.data.Patient?>(null) }
     var addType by remember { mutableStateOf<String?>(null) } // "IV" or "Oral" or "Other"
     var editItem by remember { mutableStateOf<RxItem?>(null) }
+    var letterheadMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(visitId) {
         val v = vm.getVisit(visitId)
@@ -98,6 +100,32 @@ fun PrescriptionScreen(vm: PulseViewModel, visitId: Long, onBack: () -> Unit) {
             }
         }
 
+        // Template selector (drives QR/PDF letterhead)
+        item {
+            PulseCard {
+                Text("Prescription template", fontWeight = FontWeight.SemiBold)
+                Text("Used for the PDF, print and QR views.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                ExposedDropdownMenuBox(expanded = letterheadMenu, onExpandedChange = { letterheadMenu = !letterheadMenu }) {
+                    OutlinedTextField(
+                        value = letterheadLabel(settings.letterhead),
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Template") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(letterheadMenu) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        singleLine = true
+                    )
+                    ExposedDropdownMenu(expanded = letterheadMenu, onDismissRequest = { letterheadMenu = false }) {
+                        Letterhead.entries.forEach { l ->
+                            DropdownMenuItem(text = { Text(letterheadLabel(l)) }, onClick = { vm.setLetterhead(l); letterheadMenu = false })
+                        }
+                    }
+                }
+            }
+        }
+
         // QR (offline, contains full prescription text)
         item {
             if (p != null && v != null && pt != null) {
@@ -127,12 +155,6 @@ fun PrescriptionScreen(vm: PulseViewModel, visitId: Long, onBack: () -> Unit) {
             }
         }
 
-        item { SectionHeader("Treatment plan (medicines)", "Add") { addType = "Any" } }
-        item {
-            PulseCard {
-                Text("One list for all medicines. Select injection/oral/inhaler type when adding.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
         if (items.isEmpty()) {
             item { PulseCard { Text("No medicines added.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp) } }
         } else {
@@ -159,6 +181,13 @@ fun PrescriptionScreen(vm: PulseViewModel, visitId: Long, onBack: () -> Unit) {
     }
 }
 
+private fun letterheadLabel(l: Letterhead): String = when (l) {
+    Letterhead.PHC -> "PHC Recommended"
+    Letterhead.Minimal -> "Minimal Clean"
+    Letterhead.ModernCard -> "Modern Card"
+    Letterhead.Classic -> "Classic Serif"
+    Letterhead.Compact -> "Compact Rx"
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

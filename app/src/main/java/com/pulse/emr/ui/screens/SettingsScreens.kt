@@ -33,23 +33,72 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private data class SettingsEntry(val icon: ImageVector, val title: String, val body: String, val dest: Dest)
+
+private val SETTINGS_SECTIONS: List<Pair<String, List<SettingsEntry>>> = listOf(
+    "Clinic" to listOf(
+        SettingsEntry(Icons.Rounded.Badge, "Doctor & clinic profile", "Name, PMDC, clinic details", Dest.SettingsProfile)
+    ),
+    "Prescription" to listOf(
+        SettingsEntry(Icons.Rounded.Description, "Prescription letterhead", "PHC format & templates", Dest.SettingsLetterhead)
+    ),
+    "Appearance" to listOf(
+        SettingsEntry(Icons.Rounded.Palette, "Appearance", "Theme, AMOLED & accent color", Dest.SettingsAppearance)
+    ),
+    "Data & security" to listOf(
+        SettingsEntry(Icons.Rounded.Backup, "Backup & restore", "Local, encrypted backup and app lock", Dest.SettingsBackup)
+    ),
+    "Tools" to listOf(
+        SettingsEntry(Icons.Rounded.Calculate, "Extra / Scoring", "Alvarado, GCS, NEWS2", Dest.Scoring)
+    ),
+    "About" to listOf(
+        SettingsEntry(Icons.Rounded.Info, "About", "Version & data info", Dest.SettingsAbout)
+    )
+)
+
 @Composable
 fun SettingsHomeScreen(onOpen: (Dest) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp)) {
+    var query by remember { mutableStateOf("") }
+    val q = query.trim().lowercase(Locale.getDefault())
+    val sections = SETTINGS_SECTIONS.map { (title, entries) ->
+        title to entries.filter {
+            q.isBlank() || it.title.lowercase(Locale.getDefault()).contains(q) || it.body.lowercase(Locale.getDefault()).contains(q)
+        }
+    }.filter { it.second.isNotEmpty() }
+
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item { ScreenHeader("Settings", "Manage your EMR") }
         item {
-            PulseCard {
-                SettingsRow(Icons.Rounded.Palette, "Appearance", "Theme, AMOLED & accent color") { onOpen(Dest.SettingsAppearance) }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SettingsRow(Icons.Rounded.Badge, "Doctor & clinic profile", "Name, PMDC, clinic details") { onOpen(Dest.SettingsProfile) }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SettingsRow(Icons.Rounded.Description, "Prescription letterhead", "PHC format & templates") { onOpen(Dest.SettingsLetterhead) }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SettingsRow(Icons.Rounded.Calculate, "Extra / Scoring", "Alvarado, GCS, NEWS2") { onOpen(Dest.Scoring) }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SettingsRow(Icons.Rounded.Backup, "Backup & sync", "Local backup, Google Drive") { onOpen(Dest.SettingsBackup) }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SettingsRow(Icons.Rounded.Info, "About", "Version & data info") { onOpen(Dest.SettingsAbout) }
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Search settings") },
+                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, null) }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp)
+            )
+        }
+        if (sections.isEmpty()) {
+            item {
+                PulseCard { Text("No settings match \"$query\".", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp) }
+            }
+        } else {
+            sections.forEach { (title, entries) ->
+                item { SectionHeader(title) }
+                item {
+                    PulseCard {
+                        entries.forEachIndexed { index, entry ->
+                            SettingsRow(entry.icon, entry.title, entry.body) { onOpen(entry.dest) }
+                            if (index != entries.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                    }
+                }
             }
         }
     }
@@ -172,8 +221,6 @@ fun SettingsProfileScreen(vm: PulseViewModel, onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(8.dp))
                 Field("Clinic days & timings", profile.clinicTimings, { profile = profile.copy(clinicTimings = it); saved = false }, placeholder = "Mon-Sat, 10:00 to 14:00")
-                Spacer(Modifier.height(8.dp))
-                Field("Default refill (0-4)", profile.defaultRefill, { profile = profile.copy(defaultRefill = it); saved = false })
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = { vm.saveProfile(profile); saved = true }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) {
                     Icon(Icons.Rounded.Save, null); Spacer(Modifier.width(8.dp)); Text(if (saved) "Saved" else "Save profile")

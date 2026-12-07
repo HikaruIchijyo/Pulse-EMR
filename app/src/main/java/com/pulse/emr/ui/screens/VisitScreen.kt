@@ -8,6 +8,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
@@ -515,22 +516,38 @@ fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultFo
 @Composable
 private fun ScorePickerDialog(onDismiss: () -> Unit, onApply: (String) -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val templates = listOf(
-        "Alvarado score = +ve (8/10). Positive means: high chance of appendicitis. Negative means: appendicitis less likely.\nMigratory pain = +ve\nAnorexia = +ve\nNausea/vomiting = +ve\nTenderness RLQ = +ve\nRebound tenderness = +ve\nFever = -ve\nLeukocytosis = +ve\nShift to left = +ve",
-        "Ranson criteria = +ve (3). Positive means: higher risk of severe pancreatitis. Negative means: lower risk.\nAge >55 = -ve\nWBC >16000 = +ve\nGlucose >200 = +ve\nLDH >350 = -ve\nAST >250 = +ve",
-        "CURB-65 score = -ve (1/5). Positive means: severe pneumonia / consider admission. Negative means: mild pneumonia.\nConfusion = -ve\nUrea high = -ve\nResp rate >=30 = +ve\nBP low = -ve\nAge >=65 = -ve",
-        "Wells DVT score = +ve (3). Positive means: DVT likely. Negative means: DVT unlikely.\nActive cancer = -ve\nCalf swelling = +ve\nSwollen veins = -ve\nPitting edema = +ve\nWhole leg swollen = -ve\nTenderness along vein = +ve\nParalysis/recent cast = -ve\nBedridden/recent surgery = -ve\nPrevious DVT = -ve\nAlternative diagnosis likely = -ve",
-        "GCS = 15/15 (E4 V5 M6). Normal means: fully alert.\nEye response = 4\nVerbal response = 5\nMotor response = 6",
-        "NEWS2 score = 0. Low risk means: routine monitoring.\nResp rate = 0\nSpO2 scale 1 = 0\nAir/oxygen = 0\nSystolic BP = 0\nPulse = 0\nConsciousness = 0\nTemperature = 0"
-    )
+    var selected by remember { mutableStateOf<ScoreDef?>(null) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Text("Add clinical score", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
-            item { Text("Tap a template, then edit values (+ve/-ve) as needed. You can also type manually in the score box.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(templates) { t ->
-                OutlinedCard(onClick = { onApply(t) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                    Text(t.lines().first(), modifier = Modifier.padding(12.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        val def = selected
+        if (def == null) {
+            LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { Text("Add clinical score", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
+                item { Text("Pick a score. Every criterion starts at No — set the ones present, then add the result to the prescription.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                items(ScoreDefs, key = { it.key }) { d ->
+                    OutlinedCard(onClick = { selected = d }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(d.title, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text(d.subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
+            }
+        } else {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { selected = null }) { Text("← All scores") }
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, contentDescription = "Close") }
+                }
+                Text(def.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(def.subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Result updates live. Tap “Copy for prescription” under it to add it to this visit.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                ScoreRunner(def.key) { result -> onApply(result.detail) }
+                Spacer(Modifier.height(24.dp))
             }
         }
     }

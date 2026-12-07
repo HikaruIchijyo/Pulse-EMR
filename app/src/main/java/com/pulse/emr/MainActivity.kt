@@ -113,6 +113,7 @@ fun PulseNav(vm: PulseViewModel, filledNav: Boolean = true) {
         route.startsWith("patient/") -> Dest.PatientDetail
         route.startsWith("visit") -> Dest.Visit
         route.startsWith("prescription/") -> Dest.Prescription
+        route == Dest.Scoring.route -> Dest.Scoring
         route == Dest.Patients.route -> Dest.Patients
         route == Dest.Schedule.route -> Dest.Schedule
         route == Dest.Settings.route -> Dest.Settings
@@ -124,10 +125,9 @@ fun PulseNav(vm: PulseViewModel, filledNav: Boolean = true) {
         else -> Dest.Home
     }
 
-    val showBar = currentDest in listOf(
-        Dest.Home, Dest.Patients, Dest.Schedule, Dest.Settings, Dest.PatientDetail,
-        Dest.SettingsAppearance, Dest.SettingsProfile, Dest.SettingsLetterhead, Dest.SettingsBackup, Dest.SettingsAbout
-    )
+    // Bottom nav only on the four primary tabs. Secondary screens (patient, visit,
+    // prescription, scoring and settings subpages) are full-screen.
+    val showBar = currentDest in listOf(Dest.Home, Dest.Patients, Dest.Schedule, Dest.Settings)
 
     var activeSheet by remember { mutableStateOf<String?>(null) } // null | "chooser" | "existing" | "newPatient"
     fun closeAllSheets() { activeSheet = null }
