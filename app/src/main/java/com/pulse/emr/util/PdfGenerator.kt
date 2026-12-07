@@ -103,22 +103,15 @@ object PdfGenerator {
             y = maxOf(ly, ry) + 6f
         }
 
-        // Registration / ref line (only when present)
+        // Registration line (left) + QR on the right with Ref. No. below it (no wasted space)
         val regParts = listOfNotNull(
             profile.pmdc.takeIf { it.isNotBlank() }?.let { "PM&DC Reg. No. $it" },
             profile.phcReg.takeIf { it.isNotBlank() }?.let { "PHC Reg. No. $it" },
             profile.phcRl.takeIf { it.isNotBlank() }?.let { "PHC RL No. $it" }
         )
-        if (regParts.isNotEmpty()) {
-            c.drawText(regParts.joinToString("   "), M, y, tp(8.5f, muted))
-        }
-        c.drawText("Ref. No. ${prescription.refNo}", W - M, y, tp(8.5f, muted, false, Paint.Align.RIGHT))
-        y += if (regParts.isNotEmpty()) 14f else 10f
-
-        // QR (offline prescription data)
         val qrSize = 56f
         val qrLeft = W - M - qrSize
-        val qrTop = y - 8f
+        val qrTop = y - 2f
         val qrBmp = QrUtil.makeQr(QrUtil.prescriptionText(profile, patient, visit, prescription, items), 256)
         if (qrBmp != null) {
             c.drawBitmap(Bitmap.createScaledBitmap(qrBmp, qrSize.toInt(), qrSize.toInt(), false), qrLeft, qrTop, null)
@@ -126,9 +119,16 @@ object PdfGenerator {
             c.drawRect(qrLeft, qrTop, qrLeft + qrSize, qrTop + qrSize, Paint().apply { style = Paint.Style.STROKE; color = line })
             c.drawText("QR", qrLeft + qrSize / 2, qrTop + 30f, tp(9f, muted, false, Paint.Align.CENTER))
         }
+        // Ref. No. below QR
+        c.drawText("Ref. No. ${prescription.refNo}", qrLeft + qrSize / 2, qrTop + qrSize + 10f, tp(7.5f, muted, false, Paint.Align.CENTER))
 
-        // Keep the QR fully above the divider line
-        y = qrTop + qrSize + 8f
+        if (regParts.isNotEmpty()) {
+            c.drawText(regParts.joinToString("   "), M, y + 8f, tp(8.5f, muted))
+        }
+
+        val leftBottom = y + if (regParts.isNotEmpty()) 22f else 8f
+        val qrBottom = qrTop + qrSize + 16f
+        y = maxOf(leftBottom, qrBottom)
         c.drawLine(M, y, W - M, y, Paint().apply { color = line; strokeWidth = 1f })
         y += 16f
 
@@ -191,19 +191,22 @@ object PdfGenerator {
             }
             y += 4f
         }
-        block("Investigations", visit.investigations)
-        // Clinical scores: criteria lines only (no score name, total or interpretation)
+        // Clinical scores (part of examination): criteria lines only, no score name/total/interpretation
         if (visit.clinicalScores.isNotBlank()) {
+            c.drawText("Clinical scores", M, y, tp(9.5f, accent, true))
+            y += 13f
             for (ln in visit.clinicalScores.lines().map { it.trim() }) {
                 if (ln.isBlank()) { y += 4f; continue }
-                val wrapped = wrapText(ln, W - 2 * M, tp(9f))
-                wrapped.forEach { wln ->
-                    c.drawText(wln, M, y, tp(9f, ink))
+                val wrapped = wrapText(ln, W - 2 * M - 8f, tp(9f))
+                wrapped.forEachIndexed { wi, wln ->
+                    c.drawText((if (wi == 0) "• " else "  ") + wln, M, y, tp(9f, ink))
                     y += 12f
                 }
             }
             y += 4f
         }
+        // Investigations (separate section)
+        block("Investigations", visit.investigations)
 
         // Rx (single list)
         y += 4f
@@ -238,8 +241,12 @@ object PdfGenerator {
         c.drawText("DISPENSING STAMP", M + 65f, footY + 40f, tp(7.5f, muted, false, Paint.Align.CENTER))
         c.drawLine(W - M - 170f, footY + 50f, W - M, footY + 50f, Paint().apply { color = line })
         c.drawText("(Signature & Stamp)", W - M - 85f, footY + 64f, tp(8f, muted, false, Paint.Align.CENTER))
-        c.drawText("Contact: ${profile.clinicContact.ifBlank { "________" }}", W - M, footY + 78f, tp(8.5f, muted, false, Paint.Align.RIGHT))
-        c.drawText("Clinic days & timings: ${profile.clinicTimings.ifBlank { "dd to dd, 00:00 to 00:00" }}", W - M, footY + 92f, tp(8f, muted, false, Paint.Align.RIGHT))
+        if (profile.clinicContact.isNotBlank()) {
+            c.drawText("Contact: ${profile.clinicContact}", W - M, footY + 78f, tp(8.5f, muted, false, Paint.Align.RIGHT))
+        }
+        if (profile.clinicTimings.isNotBlank()) {
+            c.drawText("Clinic days & timings: ${profile.clinicTimings}", W - M, footY + 92f, tp(8f, muted, false, Paint.Align.RIGHT))
+        }
 
         doc.finishPage(page)
         val dir = File(context.cacheDir, "prescriptions").apply { mkdirs() }

@@ -10,6 +10,8 @@ import com.pulse.emr.util.BackupManager
 import com.pulse.emr.work.BackupScheduler
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class PulseViewModel(
     private val repo: Repository,
@@ -145,25 +147,53 @@ class PulseViewModel(
         onResult(BackupManager.mergeIntoCurrent(appContext, uri, repo))
     }
 
+    private suspend fun freshDriveToken(fallback: String? = null): String? {
+        val refreshed = withContext(Dispatchers.IO) {
+            val acct = com.google.android.gms.auth.api.signin.GoogleSignIn.getLastSignedInAccount(appContext)
+            if (acct?.account != null) {
+                runCatching {
+                    com.google.android.gms.auth.GoogleAuthUtil.getToken(
+                        appContext, acct.account!!, "oauth2:https://www.googleapis.com/auth/drive.file"
+                    )
+                }.getOrNull()
+            } else null
+        }
+        val token = (refreshed ?: fallback ?: settings.settings.first().driveAccessToken).trim()
+        if (token.isNotBlank()) settings.setDriveAccessToken(token)
+        return token.takeIf { it.isNotBlank() }
+    }
+
     fun syncToDrive(tokenOverride: String? = null, onResult: (BackupManager.Result) -> Unit) = viewModelScope.launch {
-        val token = (tokenOverride ?: settings.settings.first().driveAccessToken).trim()
-        if (token.isBlank()) { onResult(BackupManager.Result(false, "Connect Google Drive first.")); return@launch }
-        settings.setDriveAccessToken(token)
-        onResult(BackupManager.syncToDrive(appContext, token, settings))
+        val token = freshDriveToken(tokenOverride)
+        if (token == null) { onResult(BackupManager.Result(false, "Sign in with Google first.")); return@launch }
+        val r = BackupManager.syncToDrive(appContext, token, settings)
+        if (!r.ok && r.message.contains("401")) {
+            val retry = freshDriveToken(null)
+            if (retry != null && retry != token) { onResult(BackupManager.syncToDrive(appContext, retry, settings)); return@launch }
+        }
+        onResult(r)
     }
 
     fun syncFromDrive(tokenOverride: String? = null, onResult: (BackupManager.Result) -> Unit) = viewModelScope.launch {
-        val token = (tokenOverride ?: settings.settings.first().driveAccessToken).trim()
-        if (token.isBlank()) { onResult(BackupManager.Result(false, "Connect Google Drive first.")); return@launch }
-        settings.setDriveAccessToken(token)
-        onResult(BackupManager.syncFromDrive(appContext, token, repo))
+        val token = freshDriveToken(tokenOverride)
+        if (token == null) { onResult(BackupManager.Result(false, "Sign in with Google first.")); return@launch }
+        val r = BackupManager.syncFromDrive(appContext, token, repo)
+        if (!r.ok && r.message.contains("401")) {
+            val retry = freshDriveToken(null)
+            if (retry != null && retry != token) { onResult(BackupManager.syncFromDrive(appContext, retry, repo)); return@launch }
+        }
+        onResult(r)
     }
 
     fun syncNow(tokenOverride: String? = null, onResult: (BackupManager.Result) -> Unit) = viewModelScope.launch {
-        val token = (tokenOverride ?: settings.settings.first().driveAccessToken).trim()
-        if (token.isBlank()) { onResult(BackupManager.Result(false, "Connect Google Drive first (add access token in Backup settings).")); return@launch }
-        settings.setDriveAccessToken(token)
-        onResult(BackupManager.syncNow(appContext, token, settings, repo))
+        val token = freshDriveToken(tokenOverride)
+        if (token == null) { onResult(BackupManager.Result(false, "Sign in with Google first (Backup & Google Drive sync).")); return@launch }
+        val r = BackupManager.syncNow(appContext, token, settings, repo)
+        if (!r.ok && r.message.contains("401")) {
+            val retry = freshDriveToken(null)
+            if (retry != null && retry != token) { onResult(BackupManager.syncNow(appContext, retry, settings, repo)); return@launch }
+        }
+        onResult(r)
     }
 
     companion object {

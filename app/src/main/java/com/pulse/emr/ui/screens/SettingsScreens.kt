@@ -41,6 +41,9 @@ import com.pulse.emr.util.BackupManager
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private data class SettingsEntry(val icon: ImageVector, val title: String, val body: String, val dest: Dest)
 
@@ -217,7 +220,7 @@ fun SettingsProfileScreen(vm: PulseViewModel, onBack: () -> Unit) {
             PulseCard {
                 Field("Doctor name", profile.doctorName, { profile = profile.copy(doctorName = it); saved = false })
                 Spacer(Modifier.height(8.dp))
-                PickerField("Qualification", profile.qualification, "e.g. MBBS, FCPS") { showQualPicker = true }
+                PickerField("Qualification", profile.qualification, "e.g. MBBS, MCPS") { showQualPicker = true }
                 Spacer(Modifier.height(8.dp))
                 PickerField("Specialization", profile.specialization, "e.g. General Physician") { showSpecPicker = true }
                 Spacer(Modifier.height(8.dp))
@@ -244,7 +247,7 @@ fun SettingsProfileScreen(vm: PulseViewModel, onBack: () -> Unit) {
     }
 
     if (showQualPicker) {
-        OptionPickerSheet("Qualification", "Select one or type your own", qualifications, profile.qualification, onDismiss = { showQualPicker = false }) {
+        MultiOptionPickerSheet("Qualification", "Select one or more (e.g. MBBS, MCPS)", qualifications, profile.qualification, onDismiss = { showQualPicker = false }) {
             profile = profile.copy(qualification = it); saved = false; showQualPicker = false
         }
     }
@@ -259,11 +262,79 @@ fun SettingsProfileScreen(vm: PulseViewModel, onBack: () -> Unit) {
 fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
     val settings by vm.settingsState.collectAsState()
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var driveToken by remember(settings.driveAccessToken) { mutableStateOf(settings.driveAccessToken) }
-    var driveEmail by remember(settings.driveEmail) { mutableStateOf(settings.driveEmail) }
     LaunchedEffect(settings.backupFolderUri) { vm.refreshBackupInfo() }
+
+    val gso = remember {
+        com.google.android.gms.auth.api.signin.GoogleSignInOptions.Builder(com.google.android.gms.auth.api.signin.GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestEmail()
+            .requestScopes(com.google.android.gms.common.api.Scope("https://www.googleapis.com/auth/drive.file"))
+            .build()
+    }
+    val googleClient = remember { com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(ctx, gso) }
+
+    val recoverLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { /* user returned from consent */ 
+        val acct = com.google.android.gms.auth.api.signin.GoogleSignIn.getLastSignedInAccount(ctx)
+        if (acct != null) {
+            // retry token fetch after consent
+            busy = true
+            status = "Finishing Google Drive connection…"
+            scope.launch(Dispatchers.IO) {
+                val result = runCatching {
+                    com.google.android.gms.auth.GoogleAuthUtil.getToken(
+                        ctx, acct.account!!, "oauth2:https://www.googleapis.com/auth/drive.file"
+                    )
+                }
+                withContext(Dispatchers.Main) {
+                    busy = false
+                    result.onSuccess { token ->
+                        vm.setDriveEmail(acct.email ?: "")
+                        vm.setDriveAccessToken(token)
+                        status = "Google Drive connected${acct.email?.let { " as $it" } ?: ""}."
+                    }.onFailure { e -> status = "Google sign-in failed: ${e.message ?: "could not get access"}" }
+                }
+            }
+        }
+    }
+
+    fun fetchTokenAndSave(acct: com.google.android.gms.auth.api.signin.GoogleSignInAccount) {
+        busy = true
+        status = "Connecting Google Drive…"
+        scope.launch(Dispatchers.IO) {
+            val result = runCatching {
+                com.google.android.gms.auth.GoogleAuthUtil.getToken(
+                    ctx, acct.account!!, "oauth2:https://www.googleapis.com/auth/drive.file"
+                )
+            }
+            withContext(Dispatchers.Main) {
+                busy = false
+                result.onSuccess { token ->
+                    vm.setDriveEmail(acct.email ?: "")
+                    vm.setDriveAccessToken(token)
+                    status = "Google Drive connected${acct.email?.let { " as $it" } ?: ""}."
+                }.onFailure { e ->
+                    val recover = e as? com.google.android.gms.auth.UserRecoverableAuthException
+                    if (recover != null) {
+                        status = "Permission needed for Google Drive…"
+                        runCatching { recoverLauncher.launch(recover.intent!!) }.onFailure {
+                            status = "Google sign-in failed: allow Drive permission and try again."
+                        }
+                    } else {
+                        status = "Google sign-in failed: ${e.message ?: "could not get access"}"
+                    }
+                }
+            }
+        }
+    }
+
+    val signInLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val task = com.google.android.gms.auth.api.signin.GoogleSignIn.getSignedInAccountFromIntent(res.data)
+        runCatching { task.getResult(com.google.android.gms.common.api.ApiException::class.java) }
+            .onSuccess { acct -> if (acct != null) fetchTokenAndSave(acct) else status = "Google sign-in cancelled." }
+            .onFailure { e -> status = "Google sign-in failed: ${e.message ?: "try again"}" }
+    }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
             val name = uri.lastPathSegment?.substringAfterLast(':') ?: "Selected folder"
@@ -440,85 +511,89 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = driveEmail,
-                    onValueChange = { driveEmail = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Google account email (label)") },
-                    placeholder = { Text("you@gmail.com") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp)
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = driveToken,
-                    onValueChange = { driveToken = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Google Drive access token") },
-                    placeholder = { Text("Paste OAuth access token") },
-                    singleLine = false,
-                    minLines = 2,
-                    maxLines = 4,
-                    shape = RoundedCornerShape(14.dp)
-                )
-                Spacer(Modifier.height(8.dp))
+
+                if (settings.driveEmail.isNotBlank() || settings.driveAccessToken.isNotBlank()) {
+                    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.AccountCircle, null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(settings.driveEmail.ifBlank { "Google account connected" }, fontWeight = FontWeight.Medium)
+                                Text("Connected via Google (OAuth) • two-way encrypted sync", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            vm.setDriveEmail(driveEmail.trim())
-                            vm.setDriveAccessToken(driveToken.trim())
-                            status = if (driveToken.isBlank()) "Drive disconnected." else "Drive settings saved."
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) { Text(if (settings.driveAccessToken.isBlank()) "Save" else "Update") }
-                    Button(
-                        onClick = {
-                            vm.setDriveEmail(driveEmail.trim())
-                            vm.setDriveAccessToken(driveToken.trim())
-                            busy = true
-                            status = "Syncing with Google Drive…"
-                            vm.syncNow(driveToken.trim()) { r -> busy = false; status = r.message }
-                        },
-                        enabled = !busy && driveToken.isNotBlank(),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Rounded.Sync, null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Sync now")
+                    if (settings.driveAccessToken.isBlank()) {
+                        Button(
+                            onClick = { signInLauncher.launch(googleClient.signInIntent) },
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Icon(Icons.Rounded.Login, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Sign in with Google")
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = {
+                                busy = true
+                                status = "Signing out of Google Drive…"
+                                googleClient.signOut().addOnCompleteListener {
+                                    vm.setDriveEmail("")
+                                    vm.setDriveAccessToken("")
+                                    busy = false
+                                    status = "Google Drive disconnected."
+                                }
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Disconnect") }
+                        Button(
+                            onClick = {
+                                busy = true
+                                status = "Syncing with Google Drive…"
+                                vm.syncNow { r -> busy = false; status = r.message }
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.Sync, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Sync now")
+                        }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            vm.setDriveEmail(driveEmail.trim()); vm.setDriveAccessToken(driveToken.trim())
-                            busy = true; status = "Uploading to Google Drive…"
-                            vm.syncToDrive(driveToken.trim()) { r -> busy = false; status = r.message }
-                        },
-                        enabled = !busy && driveToken.isNotBlank(),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Upload") }
-                    OutlinedButton(
-                        onClick = {
-                            vm.setDriveEmail(driveEmail.trim()); vm.setDriveAccessToken(driveToken.trim())
-                            busy = true; status = "Downloading from Google Drive…"
-                            vm.syncFromDrive(driveToken.trim()) { r -> busy = false; status = r.message }
-                        },
-                        enabled = !busy && driveToken.isNotBlank(),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Download & merge") }
-                }
-                if (settings.driveEmail.isNotBlank() || settings.driveAccessToken.isNotBlank()) {
+
+                if (settings.driveAccessToken.isNotBlank()) {
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        if (settings.driveEmail.isNotBlank()) "Connected as ${settings.driveEmail}" else "Drive token saved",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                busy = true; status = "Uploading to Google Drive…"
+                                vm.syncToDrive { r -> busy = false; status = r.message }
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Upload") }
+                        OutlinedButton(
+                            onClick = {
+                                busy = true; status = "Downloading from Google Drive…"
+                                vm.syncFromDrive { r -> busy = false; status = r.message }
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Download & merge") }
+                    }
                 }
-                Spacer(Modifier.height(6.dp))
+
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    "Data is encrypted before upload. Sync merges remote data into this device, then uploads the latest encrypted backup. For automatic local backups, use the folder option above.",
+                    "Sign in with your Google account (OAuth). Pick your device account, allow Drive access, and you're connected — no manual token or password. Sync is two-way and encrypted.",
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -530,7 +605,7 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
                 Row(verticalAlignment = Alignment.Top) {
                     Icon(Icons.Rounded.Info, null, tint = MaterialTheme.colorScheme.secondary)
                     Spacer(Modifier.width(10.dp))
-                    Text("Local backups stay in the folder you choose. Google Drive sync only runs when you tap Sync/Upload/Download and uses your saved token. Encrypted backups are on by default.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Text("Local backups stay in the folder you choose. Google Drive sync uses your signed-in Google account (OAuth) and only runs when you tap Sync/Upload/Download. Encrypted backups are on by default.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                 }
             }
         }
@@ -784,7 +859,7 @@ fun SettingsOnboardingScreen(vm: PulseViewModel, onDone: () -> Unit) {
                 PickerField(
                     label = "Qualification",
                     value = qualification,
-                    placeholder = "e.g. MBBS, FCPS",
+                    placeholder = "e.g. MBBS, MCPS (select multiple)",
                     onClick = { showQualPicker = true }
                 )
                 Spacer(Modifier.height(10.dp))
@@ -834,13 +909,13 @@ fun SettingsOnboardingScreen(vm: PulseViewModel, onDone: () -> Unit) {
     }
 
     if (showQualPicker) {
-        OptionPickerSheet(
+        MultiOptionPickerSheet(
             title = "Qualification",
-            subtitle = "Select one or type your own",
+            subtitle = "Select one or more (e.g. MBBS, MCPS)",
             options = qualifications,
             current = qualification,
             onDismiss = { showQualPicker = false },
-            onSelect = { qualification = it; showQualPicker = false }
+            onConfirm = { qualification = it; showQualPicker = false }
         )
     }
     if (showSpecPicker) {
@@ -926,6 +1001,66 @@ private fun OptionPickerSheet(
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(14.dp)
             ) { Text("Use typed value") }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun MultiOptionPickerSheet(
+    title: String,
+    subtitle: String,
+    options: List<String>,
+    current: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    fun parse(s: String): List<String> = s.split(",").map { it.trim() }.filter { it.isNotBlank() }
+    var selected by remember { mutableStateOf(parse(current).toSet()) }
+    var custom by remember { mutableStateOf("") }
+    val allOptions = remember(options, selected) { (options + selected.filter { it !in options }).distinct() }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                allOptions.forEach { opt ->
+                    val on = opt in selected
+                    FilterChip(
+                        selected = on,
+                        onClick = { selected = if (on) selected - opt else selected + opt },
+                        label = { Text(opt) }
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = custom,
+                    onValueChange = { custom = it },
+                    modifier = Modifier.weight(1f),
+                    label = { Text("Other (type & add)") },
+                    placeholder = { Text("e.g. Diploma") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp)
+                )
+                FilledTonalButton(onClick = {
+                    val v = custom.trim()
+                    if (v.isNotBlank()) { selected = selected + v; custom = "" }
+                }, enabled = custom.isNotBlank(), shape = RoundedCornerShape(12.dp)) { Text("Add") }
+            }
+            Button(
+                onClick = {
+                    val ordered = options.filter { it in selected } + selected.filter { it !in options }
+                    onConfirm(ordered.joinToString(", "))
+                },
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) { Text("Done") }
         }
     }
 }

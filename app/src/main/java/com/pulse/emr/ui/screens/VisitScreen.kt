@@ -302,6 +302,33 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
                 }
             }
         }
+        item { SectionHeader("Clinical scores (examination)", "Add score") { showScorePicker = true } }
+        item {
+            val scoreBlocks = clinicalScores.split("\n\n").map { it.trim() }.filter { it.isNotBlank() }
+            PulseCard {
+                Text("Scores are part of examination. Tap “Add score”, tick criteria, then save.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (scoreBlocks.isEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("No scores added.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Spacer(Modifier.height(8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        scoreBlocks.forEachIndexed { idx, block ->
+                            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.Top) {
+                                    Text(block, fontSize = 12.sp, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
+                                    IconButton(onClick = {
+                                        clinicalScores = scoreBlocks.filterIndexed { i, _ -> i != idx }.joinToString("\n\n")
+                                    }, modifier = Modifier.size(32.dp)) {
+                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove score", tint = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         item {
             OutlinedTextField(
                 value = diagnosis,
@@ -332,34 +359,6 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
                 }
                 Spacer(Modifier.height(6.dp))
                 Field("Investigations", investigations, { investigations = it })
-            }
-        }
-
-        item { SectionHeader("Clinical scores", "Add score") { showScorePicker = true } }
-        item {
-            val scoreBlocks = clinicalScores.split("\n\n").map { it.trim() }.filter { it.isNotBlank() }
-            PulseCard {
-                Text("Tap “Add score”, tick the criteria present, and the result is added automatically.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (scoreBlocks.isEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text("No scores added.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    Spacer(Modifier.height(8.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        scoreBlocks.forEachIndexed { idx, block ->
-                            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.Top) {
-                                    Text(block, fontSize = 12.sp, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
-                                    IconButton(onClick = {
-                                        clinicalScores = scoreBlocks.filterIndexed { i, _ -> i != idx }.joinToString("\n\n")
-                                    }, modifier = Modifier.size(32.dp)) {
-                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove score", tint = MaterialTheme.colorScheme.error)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
 

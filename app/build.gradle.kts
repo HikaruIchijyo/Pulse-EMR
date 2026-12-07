@@ -13,8 +13,8 @@ android {
         applicationId = "com.pulse.emr"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "0.1.11"
+        versionCode = 18
+        versionName = "0.1.13"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -80,6 +80,9 @@ dependencies {
 
     // QR (offline prescription QR) + biometric app lock
     implementation("com.google.zxing:core:3.5.3")
+
+    // Google Sign-In (for Drive sync)
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
     implementation("androidx.biometric:biometric:1.1.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")

@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.1.13
+
+- Google Drive sync: real Google Sign-In (OAuth) — pick a device Google account, allow Drive access, connected (no manual token/password). Two-way encrypted sync (download & merge, then upload).
+- Qualifications: allow selecting multiple qualifications (e.g. MBBS, MCPS) in onboarding and doctor profile.
+- Visit/PDF: clinical scores moved to the Examination section (not Investigation); Investigations remain a separate section. PDF order matches.
+- Prescription PDF: QR placed neatly with Ref. No. below the QR (no overlap, saves space).
+- Onboarding: keyboard no longer hides clinic/hospital fields; missing profile fields stay hidden on prescriptions.
+
+## v0.1.12
+
+- Google Drive sync now uses **Sign in with Google** (no manual OAuth token paste).
+- Drive token is refreshed automatically for sync when possible.
+
 ## v0.1.11
 
 - Onboarding: qualification and specialization now open a picker (MBBS, FCPS, common options) with option to type custom value; keyboard no longer hides lower fields.
