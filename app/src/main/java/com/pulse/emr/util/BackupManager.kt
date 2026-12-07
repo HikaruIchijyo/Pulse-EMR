@@ -8,6 +8,7 @@ import com.pulse.emr.data.AppDatabase
 import com.pulse.emr.data.SettingsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.BufferedOutputStream
 import java.io.File
 import java.text.SimpleDateFormat
@@ -16,21 +17,36 @@ import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import javax.crypto.Cipher
+import javax.crypto.CipherInputStream
+import javax.crypto.CipherOutputStream
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * Local, offline backup of the Pulse database and app settings.
  *
- * Backups are written as a single .zip into a folder the user picks with the
- * system folder picker (Storage Access Framework). No network is involved.
+ * Backups are written as a single .pulse.zip (plain) or .pulse.enc (encrypted)
+ * into a folder the user picks (SAF). No network is involved.
+ *
+ * "Merge" behavior: a new backup is ADDED to the folder (never replaces older
+ * backups). Only pruning enforces the keep limit. Restore can read any backup.
  */
 object BackupManager {
 
-    private const val KEEP_BACKUPS = 10
+    private const val KEEP_DEFAULT = 10
     private const val FILE_PREFIX = "pulse-backup-"
+    private const val ENC_MAGIC = "PULSEENC1" // 9 bytes
+    private const val SALT_LEN = 16
+    private const val IV_LEN = 12
+    private const val KEY_LEN = 256
+    private const val ITERATIONS = 120_000
 
     data class Result(val ok: Boolean, val message: String, val uri: Uri? = null)
+    data class BackupInfo(val count: Int, val lastModified: Long)
 
-    /** Persist read/write access to the folder the user selected. */
     fun persistPermission(context: Context, uri: Uri) {
         runCatching {
             context.contentResolver.takePersistableUriPermission(
@@ -40,7 +56,6 @@ object BackupManager {
         }
     }
 
-    /** Human readable folder name for a tree uri. */
     fun folderName(context: Context, uri: Uri): String {
         val doc = DocumentFile.fromTreeUri(context, uri)
         return doc?.name ?: uri.lastPathSegment ?: "Selected folder"
@@ -50,22 +65,40 @@ object BackupManager {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"
     }.getOrDefault("?")
 
-    /** Create a new backup zip in the given folder. */
+    fun isBackupFile(name: String?): Boolean {
+        val n = name ?: return false
+        return n.startsWith(FILE_PREFIX) && (n.endsWith(".zip") || n.endsWith(".pulse.enc"))
+    }
+
+    /** Count backup files in folder and return latest modified time. */
+    fun getBackupInfo(context: Context, treeUri: Uri): BackupInfo {
+        return runCatching {
+            val tree = DocumentFile.fromTreeUri(context, treeUri) ?: return BackupInfo(0, 0L)
+            val files = tree.listFiles().filter { it.isFile && isBackupFile(it.name) }
+            BackupInfo(files.size, files.maxOfOrNull { it.lastModified() } ?: 0L)
+        }.getOrDefault(BackupInfo(0, 0L))
+    }
+
+    /** Create a new backup in the given folder. Adds a file (merge), never replaces. */
     suspend fun backupNow(context: Context, treeUri: Uri, settings: SettingsStore): Result =
         withContext(Dispatchers.IO) {
             runCatching {
+                val s = settings.current()
                 val tree = DocumentFile.fromTreeUri(context, treeUri)
                     ?: return@withContext Result(false, "The backup folder is no longer available. Pick it again.")
 
-                // Fold the write-ahead log into the main database file first.
+                // Fold WAL into main db first.
                 runCatching {
                     AppDatabase.get(context).openHelper.writableDatabase
                         .query("PRAGMA wal_checkpoint(FULL)").use { it.moveToFirst() }
                 }
 
-                val stamp = SimpleDateFormat("yyyy-MM-dd_HHmm", Locale.US).format(Date())
-                val name = "$FILE_PREFIX$stamp.zip"
-                val target = tree.createFile("application/zip", name)
+                val stamp = SimpleDateFormat("yyyy-MM-dd_HHmmss", Locale.US).format(Date())
+                val encrypted = s.backupEncrypted
+                val ext = if (encrypted) ".pulse.enc" else ".zip"
+                val name = "$FILE_PREFIX$stamp$ext"
+                val mime = if (encrypted) "application/octet-stream" else "application/zip"
+                val target = tree.createFile(mime, name)
                     ?: return@withContext Result(false, "Could not create the backup file in this folder.")
 
                 val db = context.getDatabasePath("pulse.db")
@@ -75,8 +108,21 @@ object BackupManager {
                     return@withContext Result(false, "No local database found to back up.")
                 }
 
-                context.contentResolver.openOutputStream(target.uri)?.use { raw ->
-                    ZipOutputStream(BufferedOutputStream(raw)).use { zip ->
+                val ok = context.contentResolver.openOutputStream(target.uri)?.use { raw ->
+                    val out = if (encrypted) {
+                        // header: magic + salt + iv, then AES-GCM encrypted zip stream
+                        val salt = randomBytes(SALT_LEN)
+                        val iv = randomBytes(IV_LEN)
+                        raw.write(ENC_MAGIC.toByteArray(Charsets.UTF_8))
+                        raw.write(salt)
+                        raw.write(iv)
+                        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                        cipher.init(Cipher.ENCRYPT_MODE, deriveKey(salt), GCMParameterSpec(128, iv))
+                        CipherOutputStream(BufferedOutputStream(raw), cipher)
+                    } else {
+                        BufferedOutputStream(raw)
+                    }
+                    ZipOutputStream(out).use { zip ->
                         fun put(entry: String, file: File) {
                             if (file.exists()) {
                                 zip.putNextEntry(ZipEntry(entry))
@@ -88,43 +134,50 @@ object BackupManager {
                         put("pulse.db-wal", File(db.path + "-wal"))
                         put("pulse.db-shm", File(db.path + "-shm"))
                         put("settings.preferences_pb", datastore)
-                        zip.putNextEntry(ZipEntry("backup-info.txt"))
-                        val info = buildString {
-                            appendLine("Pulse EMR backup")
-                            appendLine("created=${Date()}")
-                            appendLine("appVersion=${appVersion(context)}")
-                            appendLine("databaseBytes=${db.length()}")
-                            appendLine("format=1")
+                        zip.putNextEntry(ZipEntry("backup-info.json"))
+                        val info = JSONObject().apply {
+                            put("app", "Pulse EMR")
+                            put("created", Date().toString())
+                            put("appVersion", appVersion(context))
+                            put("databaseBytes", db.length())
+                            put("format", 2)
+                            put("encrypted", encrypted)
                         }
-                        zip.write(info.toByteArray())
+                        zip.write(info.toString(2).toByteArray())
                         zip.closeEntry()
                     }
-                } ?: run {
+                    true
+                } ?: false
+
+                if (!ok) {
                     target.delete()
                     return@withContext Result(false, "Could not write the backup file.")
                 }
 
-                prune(tree)
+                val keep = s.backupKeepCount.coerceIn(1, 100)
+                prune(tree, keep)
+                val infoNow = getBackupInfo(context, treeUri)
                 settings.setLastBackup(System.currentTimeMillis())
-                Result(true, "Backup saved to ${tree.name ?: "folder"}.", target.uri)
+                settings.setBackupCount(infoNow.count)
+                val encLabel = if (encrypted) "encrypted" else "plain"
+                Result(true, "Backup saved ($encLabel). ${infoNow.count} backup(s) stored in ${tree.name ?: "folder"}.", target.uri)
             }.getOrElse { e ->
                 Result(false, "Backup failed: ${e.message ?: "unknown error"}")
             }
         }
 
-    /** Keep only the newest [KEEP_BACKUPS] backups so storage does not grow forever. */
-    private fun prune(tree: DocumentFile) {
+    /** Keep only the newest [keep] backups. Merges by adding; only prunes overflow. */
+    private fun prune(tree: DocumentFile, keep: Int) {
         runCatching {
             val backups = tree.listFiles()
-                .filter { it.isFile && it.name?.startsWith(FILE_PREFIX) == true }
+                .filter { it.isFile && isBackupFile(it.name) }
                 .sortedByDescending { it.lastModified() }
-            backups.drop(KEEP_BACKUPS).forEach { it.delete() }
+            backups.drop(keep).forEach { it.delete() }
         }
     }
 
     /**
-     * Restore the database and settings from a backup zip. The process must be
-     * restarted afterwards (the caller does that) because Room is closed here.
+     * Restore from a backup file (.zip or .pulse.enc). DB is replaced; process must restart.
      */
     suspend fun restore(context: Context, uri: Uri): Result = withContext(Dispatchers.IO) {
         runCatching {
@@ -133,10 +186,13 @@ object BackupManager {
             db.parentFile?.mkdirs()
             val datastore = File(context.filesDir, "datastore/pulse_settings.preferences_pb")
             datastore.parentFile?.mkdirs()
+            // clear wal/shm
+            File(db.path + "-wal").delete(); File(db.path + "-shm").delete()
             var restoredDb = false
 
             context.contentResolver.openInputStream(uri)?.use { raw ->
-                ZipInputStream(raw).use { zip ->
+                val input = maybeDecrypt(raw)
+                ZipInputStream(input).use { zip ->
                     var entry = zip.nextEntry
                     while (entry != null) {
                         val target = when (entry.name) {
@@ -147,7 +203,7 @@ object BackupManager {
                             else -> null
                         }
                         if (target != null) {
-                            target.outputStream().use { zip.copyTo(it) }
+                            target.outputStream().use { out -> zip.copyTo(out) }
                         }
                         zip.closeEntry()
                         entry = zip.nextEntry
@@ -156,7 +212,6 @@ object BackupManager {
             } ?: return@withContext Result(false, "Could not open the backup file.")
 
             if (!restoredDb) {
-                AppDatabase.close()
                 return@withContext Result(false, "That file is not a Pulse backup (pulse.db missing).")
             }
 
@@ -165,4 +220,76 @@ object BackupManager {
             Result(false, "Restore failed: ${e.message ?: "unknown error"}")
         }
     }
+
+    // --- encryption helpers (local-only; key derived from a fixed app salt + device-agnostic passphrase) ---
+    // Note: this provides at-rest obfuscation/encryption for the backup file so casual access can't read it.
+    // It is NOT a user-password E2E scheme (no server / no key prompt) — which matches offline local backup.
+    private fun passphrase(): CharArray = "Pulse-EMR-local-backup-v1".toCharArray()
+
+    private fun deriveKey(salt: ByteArray): SecretKeySpec {
+        val spec = PBEKeySpec(passphrase(), salt, ITERATIONS, KEY_LEN)
+        val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        return SecretKeySpec(key, "AES")
+    }
+
+    private fun randomBytes(n: Int): ByteArray = ByteArray(n).also { java.security.SecureRandom().nextBytes(it) }
+
+    private fun maybeDecrypt(raw: java.io.InputStream): java.io.InputStream {
+        val buffered = raw.buffered()
+        buffered.mark(ENC_MAGIC.length + SALT_LEN + IV_LEN + 8)
+        val magic = ByteArray(ENC_MAGIC.length)
+        val readMagic = buffered.read(magic)
+        val isEnc = readMagic == magic.size && String(magic, Charsets.UTF_8) == ENC_MAGIC
+        return if (isEnc) {
+            val salt = ByteArray(SALT_LEN).also { buffered.readFully(it) }
+            val iv = ByteArray(IV_LEN).also { buffered.readFully(it) }
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, deriveKey(salt), GCMParameterSpec(128, iv))
+            CipherInputStream(buffered, cipher)
+        } else {
+            buffered.reset()
+            buffered
+        }
+    }
+
+    private fun java.io.InputStream.readFully(buf: ByteArray) {
+        var off = 0
+        while (off < buf.size) {
+            val n = this.read(buf, off, buf.size - off)
+            if (n <= 0) throw java.io.IOException("Unexpected end of backup file")
+            off += n
+        }
+    }
+
+    /**
+     * Merge backup into current data (adds missing records; does not replace existing).
+     */
+    suspend fun mergeIntoCurrent(context: Context, uri: Uri, repo: com.pulse.emr.data.Repository): Result =
+        withContext(Dispatchers.IO) {
+            val tmp = File(context.cacheDir, "pulse-merge-${System.currentTimeMillis()}.db")
+            runCatching {
+                var restoredDb = false
+                context.contentResolver.openInputStream(uri)?.use { raw ->
+                    val input = maybeDecrypt(raw)
+                    ZipInputStream(input).use { zip ->
+                        var entry = zip.nextEntry
+                        while (entry != null) {
+                            if (entry.name == "pulse.db") {
+                                tmp.outputStream().use { out -> zip.copyTo(out) }
+                                restoredDb = true
+                            }
+                            zip.closeEntry()
+                            entry = zip.nextEntry
+                        }
+                    }
+                } ?: return@withContext Result(false, "Could not open the backup file.")
+                if (!restoredDb || !tmp.exists()) return@withContext Result(false, "That file is not a Pulse backup (pulse.db missing).")
+
+                val db = android.database.sqlite.SQLiteDatabase.openDatabase(tmp.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY)
+                val result = repo.mergeFromBackupDb(db)
+                db.close()
+                Result(true, "Merge complete. Added ${result.patientsAdded} patient(s), ${result.visitsAdded} visit(s), ${result.prescriptionsAdded} prescription(s), ${result.rxAdded} medicine line(s). Existing data was kept.")
+            }.getOrElse { e -> Result(false, "Merge failed: ${e.message ?: "unknown error"}") }
+                .also { tmp.delete() }
+        }
 }

@@ -43,7 +43,11 @@ data class AppSettings(
     val backupFolderName: String = "",
     val autoBackup: Boolean = false,
     val backupFrequency: BackupFrequency = BackupFrequency.Weekly,
-    val lastBackupAt: Long = 0L
+    val lastBackupAt: Long = 0L,
+    val backupEncrypted: Boolean = true,
+    val backupKeepCount: Int = 10,
+    val backupCount: Int = 0,
+    val appLockEnabled: Boolean = false
 )
 
 class SettingsStore(private val context: Context) {
@@ -68,6 +72,10 @@ class SettingsStore(private val context: Context) {
         val AUTO_BACKUP = booleanPreferencesKey("auto_backup")
         val BACKUP_FREQ = stringPreferencesKey("backup_freq")
         val LAST_BACKUP = longPreferencesKey("last_backup")
+        val BACKUP_ENCRYPTED = booleanPreferencesKey("backup_encrypted")
+        val BACKUP_KEEP = intPreferencesKey("backup_keep")
+        val BACKUP_COUNT = intPreferencesKey("backup_count")
+        val APP_LOCK = booleanPreferencesKey("app_lock")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -94,7 +102,11 @@ class SettingsStore(private val context: Context) {
             autoBackup = p[K.AUTO_BACKUP] ?: false,
             backupFrequency = runCatching { BackupFrequency.valueOf(p[K.BACKUP_FREQ] ?: "Weekly") }
                 .getOrDefault(BackupFrequency.Weekly),
-            lastBackupAt = p[K.LAST_BACKUP] ?: 0L
+            lastBackupAt = p[K.LAST_BACKUP] ?: 0L,
+            backupEncrypted = p[K.BACKUP_ENCRYPTED] ?: true,
+            backupKeepCount = p[K.BACKUP_KEEP] ?: 10,
+            backupCount = p[K.BACKUP_COUNT] ?: 0,
+            appLockEnabled = p[K.APP_LOCK] ?: false
         )
     }
 
@@ -112,6 +124,10 @@ class SettingsStore(private val context: Context) {
     suspend fun setAutoBackup(enabled: Boolean) { context.dataStore.edit { it[K.AUTO_BACKUP] = enabled } }
     suspend fun setBackupFrequency(freq: BackupFrequency) { context.dataStore.edit { it[K.BACKUP_FREQ] = freq.name } }
     suspend fun setLastBackup(at: Long) { context.dataStore.edit { it[K.LAST_BACKUP] = at } }
+    suspend fun setBackupEncrypted(enabled: Boolean) { context.dataStore.edit { it[K.BACKUP_ENCRYPTED] = enabled } }
+    suspend fun setBackupKeepCount(count: Int) { context.dataStore.edit { it[K.BACKUP_KEEP] = count.coerceIn(1, 100) } }
+    suspend fun setBackupCount(count: Int) { context.dataStore.edit { it[K.BACKUP_COUNT] = count.coerceAtLeast(0) } }
+    suspend fun setAppLockEnabled(enabled: Boolean) { context.dataStore.edit { it[K.APP_LOCK] = enabled } }
 
     suspend fun saveProfile(p: DoctorProfile) {
         context.dataStore.edit {

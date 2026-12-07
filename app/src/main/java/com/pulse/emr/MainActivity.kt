@@ -1,10 +1,15 @@
 package com.pulse.emr
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -32,7 +38,7 @@ import com.pulse.emr.ui.components.initials
 import com.pulse.emr.ui.screens.*
 import com.pulse.emr.ui.theme.PulseTheme
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -40,9 +46,56 @@ class MainActivity : ComponentActivity() {
         setContent {
             val vm: PulseViewModel = viewModel(factory = PulseViewModel.factory(app.repository, app.settings, app))
             val settings by vm.settingsState.collectAsState()
+            var unlocked by remember { mutableStateOf(false) }
+            var authError by remember { mutableStateOf<String?>(null) }
+            var promptedForLock by remember { mutableStateOf(false) }
+            fun promptUnlock() {
+                try {
+                    val executor = androidx.core.content.ContextCompat.getMainExecutor(this@MainActivity)
+                    val biometric = androidx.biometric.BiometricPrompt(this@MainActivity, executor,
+                        object : androidx.biometric.BiometricPrompt.AuthenticationCallback() {
+                            override fun onAuthenticationSucceeded(result: androidx.biometric.BiometricPrompt.AuthenticationResult) { unlocked = true; authError = null }
+                            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { authError = errString.toString() }
+                            override fun onAuthenticationFailed() { authError = "Not recognized. Try again." }
+                        })
+                    val promptInfo = androidx.biometric.BiometricPrompt.PromptInfo.Builder()
+                        .setTitle("Unlock Pulse")
+                        .setSubtitle("Use fingerprint, face, or device PIN/pattern")
+                        .setAllowedAuthenticators(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK or androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                        .build()
+                    biometric.authenticate(promptInfo)
+                } catch (e: Exception) {
+                    authError = "Could not open device lock. You can disable app lock in settings after unlocking."
+                    unlocked = true // fail-open to avoid lockout if device has no credential
+                }
+            }
+            LaunchedEffect(settings.appLockEnabled) {
+                if (!settings.appLockEnabled) {
+                    unlocked = true
+                    promptedForLock = false
+                    authError = null
+                } else if (!promptedForLock) {
+                    unlocked = false
+                    promptedForLock = true
+                    promptUnlock()
+                }
+            }
             PulseTheme(settings.themeMode, settings.accent) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    PulseNav(vm, filledNav = settings.filledNav)
+                    if (!settings.appLockEnabled || unlocked) {
+                        PulseNav(vm, filledNav = settings.filledNav)
+                    } else {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
+                                Text("Pulse is locked", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(8.dp))
+                                Text("Unlock with your device fingerprint, face, or PIN.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                authError?.let { Spacer(Modifier.height(8.dp)); Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+                                Spacer(Modifier.height(16.dp))
+                                Button(onClick = { promptUnlock() }) { Text("Unlock") }
+                            }
+                        }
+                    }
                 }
             }
         }

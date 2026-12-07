@@ -75,6 +75,16 @@ class PulseViewModel(
         settings.setBackupFrequency(freq)
         rescheduleBackup()
     }
+    fun setBackupEncrypted(enabled: Boolean) = viewModelScope.launch { settings.setBackupEncrypted(enabled) }
+    fun setBackupKeepCount(count: Int) = viewModelScope.launch { settings.setBackupKeepCount(count) }
+    fun setAppLockEnabled(enabled: Boolean) = viewModelScope.launch { settings.setAppLockEnabled(enabled) }
+    fun refreshBackupInfo() = viewModelScope.launch {
+        val s = settings.settings.first()
+        val uri = runCatching { Uri.parse(s.backupFolderUri) }.getOrNull() ?: return@launch
+        val info = BackupManager.getBackupInfo(appContext, uri)
+        settings.setBackupCount(info.count)
+        if (info.lastModified > 0L) settings.setLastBackup(info.lastModified)
+    }
 
     private suspend fun rescheduleBackup() {
         val s = settings.settings.first()
@@ -97,6 +107,10 @@ class PulseViewModel(
 
     fun restoreBackup(uri: Uri, onResult: (BackupManager.Result) -> Unit) = viewModelScope.launch {
         onResult(BackupManager.restore(appContext, uri))
+    }
+
+    fun mergeBackup(uri: Uri, onResult: (BackupManager.Result) -> Unit) = viewModelScope.launch {
+        onResult(BackupManager.mergeIntoCurrent(appContext, uri, repo))
     }
 
     companion object {

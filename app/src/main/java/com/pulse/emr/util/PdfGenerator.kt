@@ -86,12 +86,17 @@ object PdfGenerator {
         c.drawText("\u0627             \u062C", W - M, y + 6f, tp(14f, accent, true, Paint.Align.RIGHT))
         c.drawText("Ref. No. ${prescription.refNo}", W - M - 80f, y - 10f, tp(8.5f, muted, false, Paint.Align.RIGHT))
 
-        // QR placeholder box
-        val qrSize = 46f
+        // QR (offline prescription data)
+        val qrSize = 56f
         val qrLeft = W - M - qrSize
-        val qrTop = y - 6f
-        c.drawRect(qrLeft, qrTop, qrLeft + qrSize, qrTop + qrSize, Paint().apply { style = Paint.Style.STROKE; color = line })
-        c.drawText("QR", qrLeft + qrSize / 2, qrTop + 27f, tp(9f, muted, false, Paint.Align.CENTER))
+        val qrTop = y - 8f
+        val qrBmp = QrUtil.makeQr(QrUtil.prescriptionText(profile, patient, visit, prescription, items), 256)
+        if (qrBmp != null) {
+            c.drawBitmap(Bitmap.createScaledBitmap(qrBmp, qrSize.toInt(), qrSize.toInt(), false), qrLeft, qrTop, null)
+        } else {
+            c.drawRect(qrLeft, qrTop, qrLeft + qrSize, qrTop + qrSize, Paint().apply { style = Paint.Style.STROKE; color = line })
+            c.drawText("QR", qrLeft + qrSize / 2, qrTop + 30f, tp(9f, muted, false, Paint.Align.CENTER))
+        }
 
         y += 28f
         c.drawLine(M, y, W - M, y, Paint().apply { color = line; strokeWidth = 1f })
@@ -142,11 +147,37 @@ object PdfGenerator {
         block("Allergies", patient.allergies)
         block("Presenting Complaints", visit.presentingComplaints)
         block("History", visit.history)
-        block("Findings", visit.findings)
+        // Examination line by line (General = ..., CVS = ...)
+        if (visit.findings.isNotBlank()) {
+            c.drawText("Examination", M, y, tp(9.5f, accent, true))
+            y += 13f
+            val examLines = visit.findings.lines().map { it.trim() }.filter { it.isNotBlank() }
+            for (ln in examLines.take(10)) {
+                val wrapped = wrapText(ln, W - 2 * M - 8f, tp(9f))
+                wrapped.forEachIndexed { wi, wln ->
+                    c.drawText((if (wi == 0) "• " else "  ") + wln, M, y, tp(9f, ink))
+                    y += 12f
+                }
+            }
+            y += 4f
+        }
         block("Investigations", visit.investigations)
-        block("Clinical Scores / Criteria", visit.clinicalScores, 8)
+        // Clinical scores (keep lines, readable)
+        if (visit.clinicalScores.isNotBlank()) {
+            c.drawText("Clinical Scores / Criteria", M, y, tp(9.5f, accent, true))
+            y += 13f
+            val scoreLines = visit.clinicalScores.lines().map { it.trim() }.filter { it.isNotBlank() }
+            for (ln in scoreLines.take(16)) {
+                val wrapped = wrapText(ln, W - 2 * M - 8f, tp(9f))
+                wrapped.forEachIndexed { wi, wln ->
+                    c.drawText((if (wi == 0) "• " else "  ") + wln, M, y, tp(9f, ink))
+                    y += 12f
+                }
+            }
+            y += 4f
+        }
 
-        // Rx
+        // Rx (single list)
         y += 4f
         c.drawText("Rx", M, y, tp(22f, accent, true))
         y += 18f
@@ -154,28 +185,22 @@ object PdfGenerator {
             c.drawText("—", M + 10f, y, tp(10f, muted))
             y += 16f
         } else {
-            val iv = items.filter { it.route.equals("IV", true) || it.route.equals("IM", true) || it.route.equals("SC", true) }
-            val oral = items.filter { it.route.equals("oral", true) || it.route.equals("sublingual", true) }
-            val other = items.filter { it !in iv && it !in oral }
-            fun drawSection(label: String, list: List<com.pulse.emr.data.RxItem>) {
-                if (list.isEmpty()) return
-                c.drawText(label, M + 4f, y, tp(10f, accent, true))
+            items.forEachIndexed { idx, rx ->
+                val isInjection = rx.route.equals("IV", true) || rx.route.equals("IM", true) || rx.route.equals("SC", true) || rx.dosageForm.equals("Inj", true) || rx.dosageForm.equals("Infusion", true)
+                val main = buildString {
+                    append("${idx + 1}. ${rx.dosageForm} ${rx.name}".trim())
+                    if (rx.strength.isNotBlank()) append(" ").append(rx.strength)
+                    if (isInjection && rx.fluid.isNotBlank()) append(" in ").append(rx.fluid)
+                    else if (rx.dose.isNotBlank()) append(" — ").append(rx.dose)
+                }.trim()
+                c.drawText(main, M + 10f, y, tp(10.2f, ink, true))
                 y += 14f
-                list.forEachIndexed { idx, rx ->
-                    val main = "${idx + 1}. ${rx.dosageForm} ${rx.name} ${rx.strength}".trim()
-                    c.drawText(main, M + 10f, y, tp(10.2f, ink, true))
-                    y += 14f
-                    val sub = listOf(rx.dose, rx.route, rx.frequency, rx.duration).filter { it.isNotBlank() }.joinToString(" · ")
-                    if (sub.isNotBlank()) { c.drawText(sub, M + 22f, y, tp(9.2f, muted)); y += 13f }
-                    if (rx.instruction.isNotBlank()) { c.drawText("Note: ${rx.instruction}", M + 22f, y, tp(9f, muted)); y += 13f }
-                    y += 3f
-                    if (y > H - 150f) return
-                }
-                y += 2f
+                val sub = listOf(rx.route, rx.frequency, rx.duration).filter { it.isNotBlank() }.joinToString(" · ")
+                if (sub.isNotBlank()) { c.drawText(sub, M + 22f, y, tp(9.2f, muted)); y += 13f }
+                if (rx.instruction.isNotBlank()) { c.drawText("Note: ${rx.instruction}", M + 22f, y, tp(9f, muted)); y += 13f }
+                y += 3f
+                if (y > H - 150f) return@forEachIndexed
             }
-            drawSection("IV / Injectable", iv)
-            drawSection("Oral", oral)
-            drawSection("Other", other)
         }
 
         // Footer

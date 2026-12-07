@@ -275,31 +275,37 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
         item { SectionHeader("Clinical scores", "Add score") { showScorePicker = true } }
         item {
             PulseCard {
-                Text("Add calculated scores (Alvarado/MANTRELS, Ranson, CURB-65, Wells, GCS, NEWS2 etc.). They appear on prescription.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Add scores from the bottom sheet. Result includes +ve/-ve and meaning.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
-                Field("Scores / criteria summary", clinicalScores, { clinicalScores = it }, lines = 4, placeholder = "e.g. Alvarado (MANTRELS): 7/10 (Migration +1, Anorexia +1, Tenderness RLQ +2, Leukocytosis +2, Shift to left +1) — Probable appendicitis")
+                Field("Scores / criteria summary", clinicalScores, { clinicalScores = it }, lines = 4, placeholder = "e.g. Alvarado score = +ve (8/10). Positive means: high chance of appendicitis. Migratory = +ve, Anorexia = +ve, Tenderness RLQ = +ve")
             }
         }
 
-        item { SectionHeader("Plan & Follow-up") }
-        item { Field("Treatment plan summary", treatment, { treatment = it }, lines = 2, placeholder = "Short summary (medicines added below)") }
-        item { Field("Advice", advice, { advice = it }, lines = 2) }
-        item { Field("Follow-up date (YYYY-MM-DD)", followUp, { followUp = it }, placeholder = "2026-12-20") }
-
-        // TREATMENT PLAN (same screen)
+        // TREATMENT PLAN above Plan & Follow-up (single card)
         item { SectionHeader("Treatment plan (medicines)", "Add") {
             if (visitId == 0L || pres == null) { pendingRxType = "Oral"; save(andPrescription = false, stay = true) {} } else addRxType = "Oral"
         } }
         item {
-            Text("Medicines are sectioned in the prescription. Empty history/exam fields use sensible defaults.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            PulseCard {
+                Text("Add medicines in one list. Choose form/route (injection/oral/inhaler etc.) and fields adjust automatically.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (rxItemsDb.isEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("No medicines added.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Spacer(Modifier.height(8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rxItemsDb.forEach { item ->
+                            RxRow(item, onEdit = { editRx = item }, onDelete = { vm.deleteRxItem(item) })
+                            if (item != rxItemsDb.last()) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                    }
+                }
+            }
         }
-        val ivItems = rxItemsDb.filter { it.route.equals("IV", true) || it.route.equals("IM", true) || it.route.equals("SC", true) }
-        val oralItems = rxItemsDb.filter { it.route.equals("oral", true) || it.route.equals("sublingual", true) }
-        val otherItems = rxItemsDb.filter { it !in ivItems && it !in oralItems }
 
-        item { RxSectionCard("IV / Injectable", ivItems, onAdd = { if (visitId == 0L || pres == null) { pendingRxType = "IV"; save(false, stay = true) {} } else addRxType = "IV" }, onEdit = { editRx = it }, onDelete = { vm.deleteRxItem(it) }) }
-        item { RxSectionCard("Oral medicines", oralItems, onAdd = { if (visitId == 0L || pres == null) { pendingRxType = "Oral"; save(false, stay = true) {} } else addRxType = "Oral" }, onEdit = { editRx = it }, onDelete = { vm.deleteRxItem(it) }) }
-        item { RxSectionCard("Other / topical / inhaled", otherItems, onAdd = { if (visitId == 0L || pres == null) { pendingRxType = "Other"; save(false, stay = true) {} } else addRxType = "Other" }, onEdit = { editRx = it }, onDelete = { vm.deleteRxItem(it) }) }
+        item { SectionHeader("Plan & Follow-up") }
+        item { Field("Advice", advice, { advice = it }, lines = 2) }
+        item { Field("Follow-up date (YYYY-MM-DD)", followUp, { followUp = it }, placeholder = "2026-12-20") }
 
         item { Spacer(Modifier.height(6.dp)) }
         item {
@@ -318,22 +324,21 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
     }
 
     if (showAddExam) {
-        AlertDialog(
-            onDismissRequest = { showAddExam = false },
-            confirmButton = { TextButton(onClick = { showAddExam = false }) { Text("Done") } },
-            title = { Text("Add examination systems") },
-            text = {
-                LazyColumn {
-                    items(EXAM_SYSTEMS.map { it.first }) { sys ->
-                        val checked = sys in shownExam
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = checked, onCheckedChange = { c -> shownExam = if (c) shownExam + sys else shownExam - sys })
-                            Text(sys)
-                        }
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(onDismissRequest = { showAddExam = false }, sheetState = sheetState) {
+            LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
+                item { Text("Add examination systems", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
+                item { Spacer(Modifier.height(8.dp)) }
+                items(EXAM_SYSTEMS.map { it.first }) { sys ->
+                    val checked = sys in shownExam
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = checked, onCheckedChange = { c -> shownExam = if (c) shownExam + sys else shownExam - sys })
+                        Text(sys)
                     }
                 }
+                item { Spacer(Modifier.height(8.dp)); Button(onClick = { showAddExam = false }, modifier = Modifier.fillMaxWidth()) { Text("Done") } }
             }
-        )
+        }
     }
 
     val rxType = addRxType
@@ -347,18 +352,17 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
     }
 
     if (showPatientPicker) {
-        AlertDialog(
-            onDismissRequest = { showPatientPicker = false },
-            confirmButton = { TextButton(onClick = { showPatientPicker = false }) { Text("Close") } },
-            title = { Text("Select patient") },
-            text = {
-                LazyColumn {
-                    items(patients, key = { it.id }) { p ->
-                        ListRow(initials(p.name), p.name, p.patientId, onClick = { patient = p; patientIdFk = p.id; showPatientPicker = false })
-                    }
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(onDismissRequest = { showPatientPicker = false }, sheetState = sheetState) {
+            LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
+                item { Text("Select patient", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
+                item { Spacer(Modifier.height(8.dp)) }
+                items(patients, key = { it.id }) { p ->
+                    ListRow(initials(p.name), p.name, p.patientId, onClick = { patient = p; patientIdFk = p.id; showPatientPicker = false })
                 }
+                item { Spacer(Modifier.height(8.dp)); OutlinedButton(onClick = { showPatientPicker = false }, modifier = Modifier.fillMaxWidth()) { Text("Close") } }
             }
-        )
+        }
     }
     if (showScorePicker) {
         ScorePickerDialog(
@@ -441,119 +445,10 @@ private fun RxSectionCard(
 }
 
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ScorePickerDialog(onDismiss: () -> Unit, onApply: (String) -> Unit) {
-    val tabs = listOf("Alvarado","Ranson","CURB-65","Wells DVT","Centor","GCS","NEWS2")
-    var tab by remember { mutableStateOf(0) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-        title = { Text("Add clinical score") },
-        text = {
-            Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                ScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp, containerColor = MaterialTheme.colorScheme.surface) {
-                    tabs.forEachIndexed { i, name -> Tab(selected = tab==i, onClick = { tab = i }, text = { Text(name, maxLines = 1, fontSize = 12.sp) }) }
-                }
-                Spacer(Modifier.height(8.dp))
-                when (tab) {
-                    0 -> AlvaradoMini(onApply)
-                    1 -> RansonMini(onApply)
-                    2 -> CurbMini(onApply)
-                    3 -> WellsMini(onApply)
-                    4 -> CentorMini(onApply)
-                    5 -> GcsMini(onApply)
-                    6 -> News2Mini(onApply)
-                }
-            }
-        }
-    )
-}
-
-@Composable private fun MiniRow(label:String, points:Int, checked:Boolean, onChange:(Boolean)->Unit){
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked=checked,onCheckedChange=onChange)
-        Text(label, modifier=Modifier.weight(1f), fontSize=13.sp)
-        Text((if(points>=0) "+" else "")+"$points", fontSize=12.sp, color=MaterialTheme.colorScheme.primary)
-    }
-}
-@Composable private fun MiniResult(text:String, onApply:(String)->Unit){
-    Spacer(Modifier.height(6.dp))
-    Text(text, fontSize=12.sp, color=MaterialTheme.colorScheme.onSurfaceVariant)
-    Spacer(Modifier.height(6.dp))
-    Button(onClick={ onApply(text) }, modifier=Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { Text("Insert into clinical scores") }
-}
-
-@Composable private fun AlvaradoMini(onApply:(String)->Unit){
-    var m by remember{mutableStateOf(false)}; var a by remember{mutableStateOf(false)}; var n by remember{mutableStateOf(false)}
-    var t by remember{mutableStateOf(false)}; var r by remember{mutableStateOf(false)}; var e by remember{mutableStateOf(false)}
-    var l by remember{mutableStateOf(false)}; var s by remember{mutableStateOf(false)}
-    val score=(if(m)1 else 0)+(if(a)1 else 0)+(if(n)1 else 0)+(if(t)2 else 0)+(if(r)1 else 0)+(if(e)1 else 0)+(if(l)2 else 0)+(if(s)1 else 0)
-    val interp = when{score<=4->"Low risk (1-4): less likely"; score<=6->"Equivocal (5-6): possible"; score<=8->"Probable (7-8)"; else->"Very probable (9-10)"}
-    val pos = listOfNotNull("Migration".takeIf{m},"Anorexia".takeIf{a},"Nausea/vomiting".takeIf{n},"Tenderness RLQ".takeIf{t},"Rebound".takeIf{r},"Elevated temp".takeIf{e},"Leukocytosis".takeIf{l},"Shift to left".takeIf{s})
-    Column { MiniRow("M Migration of pain to RIF",1,m,{m=it}); MiniRow("A Anorexia",1,a,{a=it}); MiniRow("N Nausea/vomiting",1,n,{n=it}); MiniRow("T Tenderness in RIF",2,t,{t=it}); MiniRow("R Rebound tenderness",1,r,{r=it}); MiniRow("E Elevated temperature",1,e,{e=it}); MiniRow("L Leukocytosis",2,l,{l=it}); MiniRow("S Shift to left",1,s,{s=it})
-        MiniResult("Alvarado (MANTRELS) $score/10 — $interp. Positive: ${pos.ifEmpty{listOf("none")}.joinToString(", ")}.", onApply) }
-}
-@Composable private fun RansonMini(onApply:(String)->Unit){
-    var age by remember{mutableStateOf(false)}; var wbc by remember{mutableStateOf(false)}; var glu by remember{mutableStateOf(false)}; var ast by remember{mutableStateOf(false)}; var ldh by remember{mutableStateOf(false)}
-    var hct by remember{mutableStateOf(false)}; var bun by remember{mutableStateOf(false)}; var ca by remember{mutableStateOf(false)}; var pao2 by remember{mutableStateOf(false)}; var base by remember{mutableStateOf(false)}; var fluid by remember{mutableStateOf(false)}
-    val score=listOf(age,wbc,glu,ast,ldh,hct,bun,ca,pao2,base,fluid).count{it}
-    val interp=when{score<=2->"Mild (0-2)"; score<=4->"Moderate (3-4)"; score<=6->"Severe (5-6)"; else->"Very severe (7-11)"}
-    val pos=listOfNotNull("Age>55".takeIf{age},"WBC>16000".takeIf{wbc},"Glucose>200".takeIf{glu},"AST>250".takeIf{ast},"LDH>350".takeIf{ldh},"Hct fall>10%".takeIf{hct},"BUN rise>5".takeIf{bun},"Ca<8".takeIf{ca},"PaO2<60".takeIf{pao2},"Base deficit>4".takeIf{base},"Fluid sequestration>6L".takeIf{fluid})
-    Column { Text("Admission", fontWeight=FontWeight.Medium, fontSize=12.sp); MiniRow("Age>55",1,age,{age=it}); MiniRow("WBC>16000",1,wbc,{wbc=it}); MiniRow("Glucose>200 mg/dL",1,glu,{glu=it}); MiniRow("AST>250",1,ast,{ast=it}); MiniRow("LDH>350",1,ldh,{ldh=it})
-        Text("48 hours", fontWeight=FontWeight.Medium, fontSize=12.sp); MiniRow("Hct fall >10%",1,hct,{hct=it}); MiniRow("BUN rise >5 mg/dL",1,bun,{bun=it}); MiniRow("Calcium <8 mg/dL",1,ca,{ca=it}); MiniRow("PaO2 <60 mmHg",1,pao2,{pao2=it}); MiniRow("Base deficit >4 mEq/L",1,base,{base=it}); MiniRow("Fluid sequestration >6 L",1,fluid,{fluid=it})
-        MiniResult("Ranson criteria (pancreatitis) $score/11 — $interp. Positive: ${pos.ifEmpty{listOf("none")}.joinToString(", ")}.", onApply) }
-}
-@Composable private fun CurbMini(onApply:(String)->Unit){
-    var c by remember{mutableStateOf(false)}; var u by remember{mutableStateOf(false)}; var r by remember{mutableStateOf(false)}; var b by remember{mutableStateOf(false)}; var a by remember{mutableStateOf(false)}
-    val score=listOf(c,u,r,b,a).count{it}; val interp=when{score<=1->"Low (0-1): outpatient considered"; score==2->"Moderate (2)"; else->"Severe (3-5): admit/ICU consider"}
-    val pos=listOfNotNull("Confusion".takeIf{c},"Urea high".takeIf{u},"RR>=30".takeIf{r},"Low BP".takeIf{b},"Age>=65".takeIf{a})
-    Column { MiniRow("Confusion",1,c,{c=it}); MiniRow("Urea >19 mg/dL",1,u,{u=it}); MiniRow("RR >=30/min",1,r,{r=it}); MiniRow("SBP<90 or DBP<=60",1,b,{b=it}); MiniRow("Age >=65",1,a,{a=it}); MiniResult("CURB-65 $score/5 — $interp. Positive: ${pos.ifEmpty{listOf("none")}.joinToString(", ")}.", onApply) }
-}
-@Composable private fun WellsMini(onApply:(String)->Unit){
-    var cancer by remember{mutableStateOf(false)}; var par by remember{mutableStateOf(false)}; var bed by remember{mutableStateOf(false)}; var tend by remember{mutableStateOf(false)}; var swell by remember{mutableStateOf(false)}; var calf by remember{mutableStateOf(false)}; var pit by remember{mutableStateOf(false)}; var veins by remember{mutableStateOf(false)}; var prev by remember{mutableStateOf(false)}; var alt by remember{mutableStateOf(false)}
-    val score=listOf(cancer,par,bed,tend,swell,calf,pit,veins,prev).count{it} + if(alt) -2 else 0
-    val interp=when{score<=0->"Low probability"; score<=2->"Moderate probability"; else->"High probability (DVT likely)"}
-    Column { MiniRow("Active cancer",1,cancer,{cancer=it}); MiniRow("Paralysis/paresis/plaster",1,par,{par=it}); MiniRow("Bedridden >3d / major surgery",1,bed,{bed=it}); MiniRow("Deep vein tenderness",1,tend,{tend=it}); MiniRow("Entire leg swollen",1,swell,{swell=it}); MiniRow("Calf swelling >3cm",1,calf,{calf=it}); MiniRow("Pitting edema (symptomatic leg)",1,pit,{pit=it}); MiniRow("Collateral superficial veins",1,veins,{veins=it}); MiniRow("Previous DVT",1,prev,{prev=it}); MiniRow("Alternative diagnosis as likely", -2,alt,{alt=it}); MiniResult("Wells DVT score $score — $interp.", onApply) }
-}
-@Composable private fun CentorMini(onApply:(String)->Unit){
-    var fever by remember{mutableStateOf(false)}; var ex by remember{mutableStateOf(false)}; var nodes by remember{mutableStateOf(false)}; var cough by remember{mutableStateOf(false)}; var age by remember{mutableStateOf(1)}
-    val score=listOf(fever,ex,nodes,cough).count{it} + when(age){0->1;2->-1;else->0}
-    val interp=when{score<=0->"Low risk"; score<=1->"Low risk"; score<=3->"Intermediate (test/culture)"; else->"High risk (>=4)"}
-    Column { MiniRow("Fever/history of fever",1,fever,{fever=it}); MiniRow("Tonsillar exudates/swelling",1,ex,{ex=it}); MiniRow("Tender anterior cervical nodes",1,nodes,{nodes=it}); MiniRow("Absence of cough",1,cough,{cough=it}); Row{ FilterChip(selected=age==0,onClick={age=0},label={Text("Age 3-14 (+1)")}); Spacer(Modifier.width(6.dp)); FilterChip(selected=age==1,onClick={age=1},label={Text("15-44 (0)")}); Spacer(Modifier.width(6.dp)); FilterChip(selected=age==2,onClick={age=2},label={Text(">=45 (-1)")}) }
-        MiniResult("Centor/McIsaac $score — $interp.", onApply) }
-}
-@Composable private fun GcsMini(onApply:(String)->Unit){
-    var e by remember{mutableStateOf(4f)}; var v by remember{mutableStateOf(5f)}; var m by remember{mutableStateOf(6f)}
-    val total=e.toInt()+v.toInt()+m.toInt(); val interp=when{total>=13->"Mild"; total>=9->"Moderate"; else->"Severe"}
-    Column { Text("E ${e.toInt()}  V ${v.toInt()}  M ${m.toInt()} = $total/15", fontWeight=FontWeight.Medium); Slider(value=e,onValueChange={e=it},valueRange=1f..4f,steps=2); Slider(value=v,onValueChange={v=it},valueRange=1f..5f,steps=3); Slider(value=m,onValueChange={m=it},valueRange=1f..6f,steps=4); MiniResult("GCS E${e.toInt()}V${v.toInt()}M${m.toInt()} = $total/15 — $interp.", onApply) }
-}
-@Composable private fun News2Mini(onApply:(String)->Unit){
-    var rr by remember{mutableStateOf("")}; var spo2 by remember{mutableStateOf("")}; var temp by remember{mutableStateOf("")}; var sbp by remember{mutableStateOf("")}; var pulse by remember{mutableStateOf("")}; var avpu by remember{mutableStateOf(false)}
-    fun s(v:String)=v.trim().toDoubleOrNull()
-    val score=listOfNotNull(s(rr)?.let{when{it<=8->3;it<=11->1;it<=20->0;it<=24->2;else->3}}, s(spo2)?.let{when{it<=91->3;it<=93->2;it<=95->1;else->0}}, s(temp)?.let{when{it<=35.0->3;it<=36.0->1;it<=38.0->0;it<=39.0->1;else->2}}, s(sbp)?.let{when{it<=90->3;it<=100->2;it<=110->1;it<=219->0;else->3}}, s(pulse)?.let{when{it<=40->3;it<=50->1;it<=90->0;it<=110->1;it<=130->2;else->3}}, if(avpu) 3 else 0).sum()
-    val interp=when{score>=7->"High (>=7)"; score>=5->"Medium (5-6)"; score>=1->"Low (1-4)"; else->"0"}
-    Column { Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){ SmallField("RR",rr,{rr=it},Modifier.weight(1f)); SmallField("SpO2",spo2,{spo2=it},Modifier.weight(1f)); SmallField("Temp",temp,{temp=it},Modifier.weight(1f)) }
-        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){ SmallField("SBP",sbp,{sbp=it},Modifier.weight(1f)); SmallField("Pulse",pulse,{pulse=it},Modifier.weight(1f)); Spacer(Modifier.weight(1f)) }
-        Row(verticalAlignment=Alignment.CenterVertically){ Checkbox(avpu,{avpu=it}); Text("New confusion / V,P,U", fontSize=12.sp) }
-        MiniResult("NEWS2 $score — $interp.", onApply) }
-}
-@Composable
-private fun RxRow(item: RxItem, onEdit: () -> Unit, onDelete: () -> Unit) {
-    Row(verticalAlignment = Alignment.Top) {
-        Column(Modifier.weight(1f)) {
-            Text("${item.dosageForm} ${item.name} ${item.strength}".trim(), fontWeight = FontWeight.Medium, maxLines = 1)
-            Text(listOf(item.dose, item.route, item.frequency, item.duration).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "No dose details" }, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
-            if (item.instruction.isNotBlank()) Text(item.instruction, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, maxLines = 2)
-        }
-        IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Edit, "Edit") }
-        IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.DeleteOutline, "Delete", tint = MaterialTheme.colorScheme.error) }
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultForm: String = "Tab", onDismiss: () -> Unit, onSave: (RxItem) -> Unit) {
+fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultForm: String = "Tab", onDismiss: () -> Unit, onSave: (RxItem) -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var form by remember { mutableStateOf(existing?.dosageForm ?: defaultForm) }
     var name by remember { mutableStateOf(existing?.name ?: "") }
@@ -563,20 +458,29 @@ private fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", d
     var freq by remember { mutableStateOf(existing?.frequency ?: "") }
     var duration by remember { mutableStateOf(existing?.duration ?: "") }
     var instr by remember { mutableStateOf(existing?.instruction ?: "") }
-    val forms = listOf("Tab", "Cap", "Syrup", "Inj", "Infusion", "Drops", "Cream", "Oint", "Inhaler", "Neb", "Powder")
-    val routes = listOf("oral", "IV", "IM", "SC", "topical", "inhale", "nebulized", "sublingual", "PR")
-    val freqs = listOf("OD (once daily)", "BD (twice daily)", "TDS (3 times/day)", "QID (4 times/day)", "HS (at bedtime)", "PRN (as needed)", "STAT (once now)", "q6h", "q8h", "q12h", "weekly")
+    var fluid by remember { mutableStateOf(existing?.fluid ?: "") }
+    val forms = listOf("Tab", "Cap", "Syp", "Inj", "Infusion", "Drops", "Cream", "Oint", "Inhaler", "Neb")
     var formMenu by remember { mutableStateOf(false) }
     var routeMenu by remember { mutableStateOf(false) }
-    var freqMenu by remember { mutableStateOf(false) }
-
+    var fluidMenu by remember { mutableStateOf(false) }
+    val routes = listOf("oral", "IV", "IM", "SC", "topical", "inhale", "nebulized", "sublingual", "PR")
+    val fluids = listOf("100ml Normal saline","100ml Ringer lactate","100ml D5W","50ml Normal saline","500ml Normal saline","500ml Ringer lactate")
+    fun isInjectionLike(): Boolean = route.equals("IV", true) || route.equals("IM", true) || route.equals("SC", true) || form.equals("Inj", true) || form.equals("Infusion", true)
+    LaunchedEffect(form) {
+        when (form) {
+            "Inj", "Infusion" -> { if (route == "oral") route = "IV" }
+            "Inhaler", "Neb" -> { if (route == "oral") route = if (form=="Neb") "nebulized" else "inhale" }
+            "Tab","Cap","Syp" -> { if (route in listOf("IV","IM","SC","topical","inhale","nebulized")) route = "oral" }
+        }
+    }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { Text(if (existing == null) "Add medicine" else "Edit medicine", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
+            item { Text("One card for all medicines. Choose type and only relevant fields apply.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ExposedDropdownMenuBox(expanded = formMenu, onExpandedChange = { formMenu = !formMenu }, modifier = Modifier.weight(1f)) {
-                        OutlinedTextField(value = form, onValueChange = {}, readOnly = true, label = { Text("Form") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(formMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true)
+                        OutlinedTextField(value = form, onValueChange = {}, readOnly = true, label = { Text("Type / Form") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(formMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true)
                         ExposedDropdownMenu(expanded = formMenu, onDismissRequest = { formMenu = false }) { forms.forEach { f -> DropdownMenuItem(text = { Text(f) }, onClick = { form = f; formMenu = false }) } }
                     }
                     ExposedDropdownMenuBox(expanded = routeMenu, onExpandedChange = { routeMenu = !routeMenu }, modifier = Modifier.weight(1f)) {
@@ -585,20 +489,48 @@ private fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", d
                     }
                 }
             }
-            item { Field("Medicine name *", name, { name = it }, placeholder = "e.g. Paracetamol / Normal Saline") }
-            item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { SmallField("Strength", strength, { strength = it }, Modifier.weight(1f), "500 mg / 100ml"); SmallField("Dose", dose, { dose = it }, Modifier.weight(1f), "1 tab / 100ml") } }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ExposedDropdownMenuBox(expanded = freqMenu, onExpandedChange = { freqMenu = !freqMenu }, modifier = Modifier.weight(1f)) {
-                        OutlinedTextField(value = freq, onValueChange = { freq = it }, label = { Text("Frequency") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(freqMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true)
-                        ExposedDropdownMenu(expanded = freqMenu, onDismissRequest = { freqMenu = false }) { freqs.forEach { f -> DropdownMenuItem(text = { Text(f) }, onClick = { freq = f; freqMenu = false }) } }
+            item { Field("Medicine name *", name, { name = it }, placeholder = if (isInjectionLike()) "e.g. Paracetamol" else "e.g. Amoxicillin") }
+            if (isInjectionLike()) {
+                item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { SmallField("Strength (amount)", strength, { strength = it }, Modifier.weight(1f), "1g / 500mg"); SmallField("Frequency", freq, { freq = it }, Modifier.weight(1f), "stat / TDS") } }
+                item {
+                    ExposedDropdownMenuBox(expanded = fluidMenu, onExpandedChange = { fluidMenu = !fluidMenu }) {
+                        OutlinedTextField(value = fluid, onValueChange = { fluid = it }, label = { Text("Fluid (optional)") }, placeholder = { Text("100ml Normal saline") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(fluidMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true)
+                        ExposedDropdownMenu(expanded = fluidMenu, onDismissRequest = { fluidMenu = false }) { fluids.forEach { f -> DropdownMenuItem(text = { Text(f) }, onClick = { fluid = f; fluidMenu = false }) } }
                     }
-                    SmallField("Duration", duration, { duration = it }, Modifier.weight(1f), "5 days / stat")
                 }
+                item { SmallField("Duration / timing", duration, { duration = it }, Modifier.fillMaxWidth(), "stat / once / 3 days") }
+            } else {
+                item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { SmallField("Strength", strength, { strength = it }, Modifier.weight(1f), "500 mg"); SmallField("Dose", dose, { dose = it }, Modifier.weight(1f), "1 tab / 5 ml") } }
+                item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { SmallField("Frequency", freq, { freq = it }, Modifier.weight(1f), "BD / TDS"); SmallField("Duration", duration, { duration = it }, Modifier.weight(1f), "5 days") } }
             }
             item { Field("Instructions / caution", instr, { instr = it }, placeholder = "after meals, slow IV, etc.") }
             item {
-                Button(onClick = { onSave((existing ?: RxItem(prescriptionId = 0)).copy(dosageForm = form, name = name.trim(), strength = strength.trim(), dose = dose.trim(), route = route.trim(), frequency = freq.trim(), duration = duration.trim(), instruction = instr.trim())) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) { Text("Save medicine") }
+                val finalDose = if (isInjectionLike()) "" else dose.trim()
+                Button(onClick = { onSave((existing ?: RxItem(prescriptionId = 0)).copy(dosageForm = form, name = name.trim(), strength = strength.trim(), dose = finalDose, route = route.trim(), frequency = freq.trim(), duration = duration.trim(), instruction = instr.trim(), fluid = if (isInjectionLike()) fluid.trim() else "")) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) { Text("Save medicine") }
+            }
+        }
+    }
+}
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScorePickerDialog(onDismiss: () -> Unit, onApply: (String) -> Unit) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val templates = listOf(
+        "Alvarado score = +ve (8/10). Positive means: high chance of appendicitis. Negative means: appendicitis less likely.\nMigratory pain = +ve\nAnorexia = +ve\nNausea/vomiting = +ve\nTenderness RLQ = +ve\nRebound tenderness = +ve\nFever = -ve\nLeukocytosis = +ve\nShift to left = +ve",
+        "Ranson criteria = +ve (3). Positive means: higher risk of severe pancreatitis. Negative means: lower risk.\nAge >55 = -ve\nWBC >16000 = +ve\nGlucose >200 = +ve\nLDH >350 = -ve\nAST >250 = +ve",
+        "CURB-65 score = -ve (1/5). Positive means: severe pneumonia / consider admission. Negative means: mild pneumonia.\nConfusion = -ve\nUrea high = -ve\nResp rate >=30 = +ve\nBP low = -ve\nAge >=65 = -ve",
+        "Wells DVT score = +ve (3). Positive means: DVT likely. Negative means: DVT unlikely.\nActive cancer = -ve\nCalf swelling = +ve\nSwollen veins = -ve\nPitting edema = +ve\nWhole leg swollen = -ve\nTenderness along vein = +ve\nParalysis/recent cast = -ve\nBedridden/recent surgery = -ve\nPrevious DVT = -ve\nAlternative diagnosis likely = -ve",
+        "GCS = 15/15 (E4 V5 M6). Normal means: fully alert.\nEye response = 4\nVerbal response = 5\nMotor response = 6",
+        "NEWS2 score = 0. Low risk means: routine monitoring.\nResp rate = 0\nSpO2 scale 1 = 0\nAir/oxygen = 0\nSystolic BP = 0\nPulse = 0\nConsciousness = 0\nTemperature = 0"
+    )
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { Text("Add clinical score", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
+            item { Text("Tap a template, then edit values (+ve/-ve) as needed. You can also type manually in the score box.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            items(templates) { t ->
+                OutlinedCard(onClick = { onApply(t) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                    Text(t.lines().first(), modifier = Modifier.padding(12.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
             }
         }
     }

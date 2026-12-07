@@ -1,5 +1,6 @@
 package com.pulse.emr.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -7,6 +8,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,25 +34,46 @@ fun ScoringScreen(onBack: () -> Unit) {
         item {
             PulseCard {
                 Text("How to use", fontWeight = FontWeight.SemiBold)
-                Text("Select criteria to calculate score. Copy the result summary and paste into visit notes/prescription clinical scores.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Open a score, select criteria, then copy the result. Format includes +ve/-ve and simple meaning.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 lastResult?.let { r ->
                     Spacer(Modifier.height(8.dp))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Spacer(Modifier.height(8.dp))
-                    Text("Last result: ${r.name}: ${r.score}/${r.max} — ${r.interpretation}", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+                    Text("Last result:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(r.detail.lines().firstOrNull() ?: "", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
                     TextButton(onClick = { clipboard.setText(AnnotatedString(r.detail)) }) { Icon(Icons.Rounded.ContentCopy, null); Spacer(Modifier.width(6.dp)); Text("Copy result") }
                 }
             }
         }
 
-        item { AlvaradoCard { lastResult = it } }
-        item { RansonCard { lastResult = it } }
-        item { CentorCard { lastResult = it } }
-        item { Curb65Card { lastResult = it } }
-        item { WellsDvtCard { lastResult = it } }
-        item { GcsCard { lastResult = it } }
-        item { News2Card { lastResult = it } }
-        item { BmiCard() }
+        item { ExpandableScoreCard("Alvarado (MANTRELS) — Appendicitis", "Higher score = more likely appendicitis") { AlvaradoCard { lastResult = it } } }
+        item { ExpandableScoreCard("Ranson criteria — Pancreatitis", "Higher score = higher risk of severe pancreatitis") { RansonCard { lastResult = it } } }
+        item { ExpandableScoreCard("Centor / McIsaac — Sore throat", "Helps decide strep throat likelihood") { CentorCard { lastResult = it } } }
+        item { ExpandableScoreCard("CURB-65 — Pneumonia severity", "Higher score = more severe pneumonia") { Curb65Card { lastResult = it } } }
+        item { ExpandableScoreCard("Wells score — DVT", "Higher score = DVT more likely") { WellsDvtCard { lastResult = it } } }
+        item { ExpandableScoreCard("GCS — Consciousness", "Eye + Verbal + Motor score") { GcsCard { lastResult = it } } }
+        item { ExpandableScoreCard("NEWS2 — Early warning", "Higher score = more unwell") { News2Card { lastResult = it } } }
+        item { ExpandableScoreCard("BMI calculator", "Weight and height based") { BmiCard() } }
+    }
+}
+
+@Composable
+private fun ExpandableScoreCard(title: String, subtitle: String, content: @Composable () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    PulseCard {
+        Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null)
+        }
+        if (expanded) {
+            Spacer(Modifier.height(8.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(Modifier.height(8.dp))
+            content()
+        }
     }
 }
 
@@ -91,17 +115,25 @@ private fun AlvaradoCard(onResult: (ScoreResult) -> Unit) {
         score <= 8 -> "Probable appendicitis (7-8): high suspicion; surgical consult/imaging as per local protocol."
         else -> "Very probable appendicitis (9-10): strongly suggestive; urgent surgical assessment."
     }
-    val positives = listOfNotNull(
-        "Migration of pain".takeIf { m }, "Anorexia".takeIf { a }, "Nausea/vomiting".takeIf { n },
-        "Tenderness RLQ".takeIf { tPain }, "Rebound tenderness".takeIf { r }, "Elevated temperature".takeIf { e },
-        "Leukocytosis".takeIf { l }, "Shift to left".takeIf { s }
-    )
-    val detail = "Alvarado (MANTRELS) score: $score/10. Positive: ${positives.ifEmpty { listOf("none") }.joinToString(", ")}. Interpretation: $interp"
+    val sign = if (score >= 7) "+ve" else "-ve"
+    val meaning = "Positive means: high chance of appendicitis. Negative means: appendicitis less likely."
+    val detail = buildString {
+        append("Alvarado score = $sign ($score/10). ")
+        append(if (score >= 7) "Positive means: high chance of appendicitis. " else "Negative means: appendicitis less likely. ")
+        append("Interpretation: $interp")
+        append("\nMigratory pain = ${if (m) "+ve" else "-ve"}")
+        append("\nAnorexia = ${if (a) "+ve" else "-ve"}")
+        append("\nNausea/vomiting = ${if (n) "+ve" else "-ve"}")
+        append("\nTenderness RLQ = ${if (tPain) "+ve" else "-ve"}")
+        append("\nRebound tenderness = ${if (r) "+ve" else "-ve"}")
+        append("\nFever = ${if (e) "+ve" else "-ve"}")
+        append("\nLeukocytosis = ${if (l) "+ve" else "-ve"}")
+        append("\nShift to left = ${if (s) "+ve" else "-ve"}")
+    }
     val result = ScoreResult("Alvarado (MANTRELS)", score, 10, interp, detail)
     val clipboard = LocalClipboardManager.current
-    PulseCard {
-        Text("Alvarado Score (MANTRELS) — Appendicitis", fontWeight = FontWeight.SemiBold)
-        Text("Each criterion gives points; higher score = higher likelihood of acute appendicitis.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column {
+        Text("Tick the signs that are present.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
         ScoreRow("M — Migration of pain to right iliac fossa", 1, m, { m = it })
         ScoreRow("A — Anorexia / acetone in urine", 1, a, { a = it })
@@ -141,27 +173,42 @@ private fun RansonCard(onResult: (ScoreResult) -> Unit) {
         "BUN rise >5 mg/dL".takeIf { bun }, "Calcium <8 mg/dL".takeIf { ca }, "PaO2 <60 mmHg".takeIf { pao2 },
         "Base deficit >4 mEq/L".takeIf { baseDef }, "Fluid sequestration >6 L".takeIf { sequestration }
     )
-    val detail = "Ranson criteria (acute pancreatitis): $score/11. Positive: ${positives.ifEmpty { listOf("none") }.joinToString(", ")}. Interpretation: $interp"
+    val sign = if (score >= 3) "+ve" else "-ve"
+    val detail = buildString {
+        append("Ranson criteria = $sign ($score/11). ")
+        append(if (score >= 3) "Positive means: higher risk of severe pancreatitis. " else "Negative means: lower risk right now. ")
+        append("Interpretation: $interp")
+        append("\nAge > 55 = ${if (age) "+ve" else "-ve"}")
+        append("\nWBC > 16,000 = ${if (wbc) "+ve" else "-ve"}")
+        append("\nGlucose > 200 mg/dL = ${if (glucose) "+ve" else "-ve"}")
+        append("\nAST > 250 IU/L = ${if (ast) "+ve" else "-ve"}")
+        append("\nLDH > 350 IU/L = ${if (ldh) "+ve" else "-ve"}")
+        append("\nHematocrit fall > 10% = ${if (hct) "+ve" else "-ve"}")
+        append("\nBUN rise > 5 mg/dL = ${if (bun) "+ve" else "-ve"}")
+        append("\nCalcium < 8 mg/dL = ${if (ca) "+ve" else "-ve"}")
+        append("\nPaO2 < 60 mmHg = ${if (pao2) "+ve" else "-ve"}")
+        append("\nBase deficit > 4 mEq/L = ${if (baseDef) "+ve" else "-ve"}")
+        append("\nFluid sequestration > 6 L = ${if (sequestration) "+ve" else "-ve"}")
+    }
     val result = ScoreResult("Ranson Criteria", score, 11, interp, detail)
     val clipboard = LocalClipboardManager.current
-    PulseCard {
-        Text("Ranson Criteria — Acute Pancreatitis", fontWeight = FontWeight.SemiBold)
-        Text("Admission + 48-hour criteria. Higher score predicts severe pancreatitis/mortality.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column {
+        Text("Tick the criteria that are present.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
-        Text("At admission (GA LAW)", fontWeight = FontWeight.Medium, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
-        ScoreRow("G — Glucose > 200 mg/dL", 1, glucose, { glucose = it })
-        ScoreRow("A — Age > 55 years", 1, age, { age = it })
-        ScoreRow("L — LDH > 350 IU/L", 1, ldh, { ldh = it })
-        ScoreRow("A — AST > 250 IU/L", 1, ast, { ast = it })
-        ScoreRow("W — WBC > 16,000/mm³", 1, wbc, { wbc = it })
+        Text("At admission", fontWeight = FontWeight.Medium, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+        ScoreRow("Age > 55 years", 1, age, { age = it })
+        ScoreRow("WBC > 16,000/mm³", 1, wbc, { wbc = it })
+        ScoreRow("Glucose > 200 mg/dL", 1, glucose, { glucose = it })
+        ScoreRow("AST > 250 IU/L", 1, ast, { ast = it })
+        ScoreRow("LDH > 350 IU/L", 1, ldh, { ldh = it })
         Spacer(Modifier.height(4.dp))
-        Text("Within 48 hours (C HOBBS)", fontWeight = FontWeight.Medium, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
-        ScoreRow("C — Calcium < 8 mg/dL", 1, ca, { ca = it })
-        ScoreRow("H — Hematocrit fall > 10%", 1, hct, { hct = it })
-        ScoreRow("O — Oxygen PaO2 < 60 mmHg", 1, pao2, { pao2 = it })
-        ScoreRow("B — BUN increase > 5 mg/dL", 1, bun, { bun = it })
-        ScoreRow("B — Base deficit > 4 mEq/L", 1, baseDef, { baseDef = it })
-        ScoreRow("S — Sequestration of fluids > 6 L", 1, sequestration, { sequestration = it })
+        Text("Within 48 hours", fontWeight = FontWeight.Medium, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+        ScoreRow("Hematocrit fall > 10%", 1, hct, { hct = it })
+        ScoreRow("BUN rise > 5 mg/dL", 1, bun, { bun = it })
+        ScoreRow("Calcium < 8 mg/dL", 1, ca, { ca = it })
+        ScoreRow("PaO2 < 60 mmHg", 1, pao2, { pao2 = it })
+        ScoreRow("Base deficit > 4 mEq/L", 1, baseDef, { baseDef = it })
+        ScoreRow("Fluid sequestration > 6 L", 1, sequestration, { sequestration = it })
         ResultBlock(result) { clipboard.setText(AnnotatedString(detail)); onResult(result) }
     }
 }
@@ -181,19 +228,28 @@ private fun CentorCard(onResult: (ScoreResult) -> Unit) {
         mcIsaac <= 3 -> "Intermediate (2-3): consider rapid strep test/culture."
         else -> "High (≥4): high risk; consider empiric treatment per local guidance/testing."
     }
-    val detail = "Centor: $centor/4, Modified Centor/McIsaac: $mcIsaac. Positive: ${listOfNotNull("Fever/history of fever".takeIf{fever},"Tonsillar exudates/swelling".takeIf{exudate},"Tender anterior cervical nodes".takeIf{nodes},"Absence of cough".takeIf{noCough}).ifEmpty{listOf("none")}.joinToString(", ")}. Age modifier: ${when(ageGroup){0->"+1 (<15)";2->"-1 (>=45)";else->"0 (15-44)"}}. $interp"
+    val sign = if (mcIsaac >= 2) "+ve" else "-ve"
+    val detail = buildString {
+        append("Centor/McIsaac = $sign ($mcIsaac). ")
+        append(if (mcIsaac >= 2) "Positive means: strep throat is more likely. " else "Negative means: strep throat is less likely. ")
+        append("Interpretation: $interp")
+        append("\nFever/history of fever = ${if (fever) "+ve" else "-ve"}")
+        append("\nTonsillar exudates/swelling = ${if (exudate) "+ve" else "-ve"}")
+        append("\nTender anterior cervical nodes = ${if (nodes) "+ve" else "-ve"}")
+        append("\nAbsence of cough = ${if (noCough) "+ve" else "-ve"}")
+        append("\nAge modifier = ${when(ageGroup){0->"+1 (3-14)";2->"-1 (>=45)";else->"0 (15-44)"}}")
+    }
     val result = ScoreResult("Centor/McIsaac", mcIsaac, 5, interp, detail)
     val clipboard = LocalClipboardManager.current
-    PulseCard {
-        Text("Centor / McIsaac — Strep Pharyngitis", fontWeight = FontWeight.SemiBold)
-        Text("Estimates likelihood of Group A strep pharyngitis.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column {
+        Text("Tick the signs that are present.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
         ScoreRow("Fever or history of fever (>38°C)", 1, fever, { fever = it })
         ScoreRow("Tonsillar exudates or swelling", 1, exudate, { exudate = it })
-        ScoreRow("Tender anterior cervical lymphadenopathy", 1, nodes, { nodes = it })
-        ScoreRow("Absence of cough", 1, noCough, { noCough = it })
+        ScoreRow("Tender front neck glands", 1, nodes, { nodes = it })
+        ScoreRow("No cough", 1, noCough, { noCough = it })
         Spacer(Modifier.height(6.dp))
-        Text("Age (McIsaac modifier)", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text("Age (adjustment)", fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = ageGroup==0, onClick = { ageGroup=0 }, label = { Text("3-14 (+1)") })
             FilterChip(selected = ageGroup==1, onClick = { ageGroup=1 }, label = { Text("15-44 (0)") })
@@ -216,18 +272,27 @@ private fun Curb65Card(onResult: (ScoreResult) -> Unit) {
         score == 2 -> "Moderate (2): consider short admission or close outpatient management."
         else -> "Severe (3-5): hospital admission; consider ICU if 4-5."
     }
-    val detail = "CURB-65: $score/5. Positive: ${listOfNotNull("Confusion".takeIf{confusion},"Urea >19 mg/dL / BUN >7 mmol/L".takeIf{urea},"RR >=30".takeIf{rr},"SBP <90 or DBP <=60".takeIf{bp},"Age >=65".takeIf{age}).ifEmpty{listOf("none")}.joinToString(", ")}. $interp"
+    val sign = if (score >= 2) "+ve" else "-ve"
+    val detail = buildString {
+        append("CURB-65 = $sign ($score/5). ")
+        append(if (score >= 2) "Positive means: pneumonia may be more severe. " else "Negative means: lower severity risk. ")
+        append("Interpretation: $interp")
+        append("\nConfusion = ${if (confusion) "+ve" else "-ve"}")
+        append("\nUrea/BUN high = ${if (urea) "+ve" else "-ve"}")
+        append("\nRespiratory rate >= 30 = ${if (rr) "+ve" else "-ve"}")
+        append("\nLow BP = ${if (bp) "+ve" else "-ve"}")
+        append("\nAge >= 65 = ${if (age) "+ve" else "-ve"}")
+    }
     val result = ScoreResult("CURB-65", score, 5, interp, detail)
     val clipboard = LocalClipboardManager.current
-    PulseCard {
-        Text("CURB-65 — Pneumonia Severity", fontWeight = FontWeight.SemiBold)
-        Text("Predicts mortality in community-acquired pneumonia.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column {
+        Text("Tick the signs that are present.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
-        ScoreRow("C — Confusion (new disorientation)", 1, confusion, { confusion = it })
-        ScoreRow("U — Urea > 19 mg/dL (BUN > 7 mmol/L)", 1, urea, { urea = it })
-        ScoreRow("R — Respiratory rate ≥ 30/min", 1, rr, { rr = it })
-        ScoreRow("B — BP low (SBP < 90 or DBP ≤ 60 mmHg)", 1, bp, { bp = it })
-        ScoreRow("65 — Age ≥ 65 years", 1, age, { age = it })
+        ScoreRow("Confusion (new)", 1, confusion, { confusion = it })
+        ScoreRow("Urea > 19 mg/dL (BUN > 7 mmol/L)", 1, urea, { urea = it })
+        ScoreRow("Breathing rate ≥ 30/min", 1, rr, { rr = it })
+        ScoreRow("Low BP (SBP < 90 or DBP ≤ 60 mmHg)", 1, bp, { bp = it })
+        ScoreRow("Age ≥ 65 years", 1, age, { age = it })
         ResultBlock(result) { clipboard.setText(AnnotatedString(detail)); onResult(result) }
     }
 }
@@ -250,23 +315,37 @@ private fun WellsDvtCard(onResult: (ScoreResult) -> Unit) {
         score <= 2 -> "Moderate probability (1-2)."
         else -> "High probability (≥3): DVT likely; consider D-dimer/imaging per protocol."
     }
-    val detail = "Wells DVT score: $score. $interp"
+    val sign = if (score >= 2) "+ve" else "-ve"
+    val detail = buildString {
+        append("Wells DVT = $sign ($score). ")
+        append(if (score >= 2) "Positive means: DVT is more likely. " else "Negative means: DVT is less likely. ")
+        append("Interpretation: $interp")
+        append("\nActive cancer = ${if (cancer) "+ve" else "-ve"}")
+        append("\nLeg paralysis/immobilization = ${if (paralysis) "+ve" else "-ve"}")
+        append("\nBedridden/surgery recently = ${if (bedridden) "+ve" else "-ve"}")
+        append("\nTender deep veins = ${if (tenderness) "+ve" else "-ve"}")
+        append("\nWhole leg swollen = ${if (swelling) "+ve" else "-ve"}")
+        append("\nCalf swelling > 3 cm = ${if (calf) "+ve" else "-ve"}")
+        append("\nPitting swelling (same leg) = ${if (pitting) "+ve" else "-ve"}")
+        append("\nCollateral veins = ${if (veins) "+ve" else "-ve"}")
+        append("\nPrevious DVT = ${if (prev) "+ve" else "-ve"}")
+        append("\nOther diagnosis more likely = ${if (alt) "+ve" else "-ve"}")
+    }
     val result = ScoreResult("Wells DVT", score, 8, interp, detail)
     val clipboard = LocalClipboardManager.current
-    PulseCard {
-        Text("Wells Score — DVT Probability", fontWeight = FontWeight.SemiBold)
-        Text("Estimates pretest probability of deep vein thrombosis.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column {
+        Text("Tick the signs that are present.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
-        ScoreRow("Active cancer (treatment within 6 months / palliative)", 1, cancer, { cancer = it })
-        ScoreRow("Paralysis, paresis, or recent plaster immobilization of leg", 1, paralysis, { paralysis = it })
-        ScoreRow("Recently bedridden >3 days or major surgery within 12 weeks", 1, bedridden, { bedridden = it })
-        ScoreRow("Localized tenderness along deep venous system", 1, tenderness, { tenderness = it })
-        ScoreRow("Entire leg swollen", 1, swelling, { swelling = it })
+        ScoreRow("Active cancer", 1, cancer, { cancer = it })
+        ScoreRow("Leg paralysis / recent plaster", 1, paralysis, { paralysis = it })
+        ScoreRow("Bedridden >3 days or major surgery recently", 1, bedridden, { bedridden = it })
+        ScoreRow("Tenderness along deep veins", 1, tenderness, { tenderness = it })
+        ScoreRow("Whole leg swollen", 1, swelling, { swelling = it })
         ScoreRow("Calf swelling >3 cm compared to other leg", 1, calf, { calf = it })
-        ScoreRow("Pitting edema confined to symptomatic leg", 1, pitting, { pitting = it })
-        ScoreRow("Collateral superficial veins (non-varicose)", 1, veins, { veins = it })
-        ScoreRow("Previously documented DVT", 1, prev, { prev = it })
-        ScoreRow("Alternative diagnosis at least as likely", -2, alt, { alt = it })
+        ScoreRow("Pitting swelling (same leg)", 1, pitting, { pitting = it })
+        ScoreRow("Visible collateral veins (non-varicose)", 1, veins, { veins = it })
+        ScoreRow("Previous DVT", 1, prev, { prev = it })
+        ScoreRow("Another diagnosis is more likely", -2, alt, { alt = it })
         ResultBlock(result) { clipboard.setText(AnnotatedString(detail)); onResult(result) }
     }
 }
@@ -278,12 +357,12 @@ private fun GcsCard(onResult: (ScoreResult) -> Unit) {
     var m by remember { mutableStateOf(6f) }
     val total = e.toInt() + v.toInt() + m.toInt()
     val interp = when { total >= 13 -> "Mild (13-15)"; total >= 9 -> "Moderate (9-12)"; else -> "Severe (3-8)" }
-    val detail = "GCS: E${e.toInt()} V${v.toInt()} M${m.toInt()} = $total/15. Severity: $interp."
+    val sign = if (total <= 12) "+ve" else "-ve"
+    val detail = "GCS = $sign ($total/15). ${if (total <= 12) "Positive means: reduced consciousness. " else "Negative means: normal/full score. "}Interpretation: $interp\nEye = ${e.toInt()}/4\nVerbal = ${v.toInt()}/5\nMotor = ${m.toInt()}/6"
     val result = ScoreResult("GCS", total, 15, interp, detail)
     val clipboard = LocalClipboardManager.current
-    PulseCard {
-        Text("GCS (Glasgow Coma Scale)", fontWeight = FontWeight.SemiBold)
-        Text("Eye (1-4), Verbal (1-5), Motor (1-6).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column {
+        Text("Set eye, verbal, and motor response.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         Text("Eye: ${e.toInt()}  Verbal: ${v.toInt()}  Motor: ${m.toInt()}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Slider(value = e, onValueChange = { e = it }, valueRange = 1f..4f, steps = 2); Text("Eye response (1-4)", fontSize = 12.sp)
@@ -311,17 +390,17 @@ private fun News2Card(onResult: (ScoreResult) -> Unit) {
         if (!conscious) 3 else 0
     ).sum()
     val interp = when { score >= 7 -> "High (>=7): emergency response."; score >= 5 -> "Medium (5-6): urgent review."; score >= 1 -> "Low (1-4): routine monitoring."; else -> "0: routine monitoring." }
-    val detail = "NEWS2: $score. $interp"
+    val sign = if (score >= 5) "+ve" else "-ve"
+    val detail = "NEWS2 = $sign ($score). ${if (score >= 5) "Positive means: patient may be unwell and needs urgent review. " else "Negative means: lower early-warning risk. "}Interpretation: $interp\nResp rate = ${rr.ifBlank{"-"} }\nSpO2 = ${spo2.ifBlank{"-"} }\nTemp = ${temp.ifBlank{"-"} }\nSBP = ${sbp.ifBlank{"-"} }\nPulse = ${pulse.ifBlank{"-"} }\nConfusion/reduced consciousness = ${if (!conscious) "+ve" else "-ve"}"
     val result = ScoreResult("NEWS2", score, 20, interp, detail)
     val clipboard = LocalClipboardManager.current
-    PulseCard {
-        Text("NEWS2 (National Early Warning Score)", fontWeight = FontWeight.SemiBold)
-        Text("Enter vitals to estimate early warning score.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column {
+        Text("Enter vitals. Higher score means more concern.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { SmallField("RR", rr, { rr = it }, Modifier.weight(1f)); SmallField("SpO2 %", spo2, { spo2 = it }, Modifier.weight(1f)); SmallField("Temp °C", temp, { temp = it }, Modifier.weight(1f)) }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { SmallField("SBP", sbp, { sbp = it }, Modifier.weight(1f)); SmallField("Pulse", pulse, { pulse = it }, Modifier.weight(1f)); Spacer(Modifier.weight(1f)) }
-        Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = !conscious, onCheckedChange = { conscious = !it }); Text("New confusion / reduced consciousness (AVPU: V,P,U = +3)") }
+        Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = !conscious, onCheckedChange = { conscious = !it }); Text("New confusion / reduced consciousness (+3)") }
         ResultBlock(result) { clipboard.setText(AnnotatedString(detail)); onResult(result) }
     }
 }
@@ -340,14 +419,14 @@ private fun BmiCard() {
         bmi < 30.0 -> "Overweight"
         else -> "Obese"
     }
-    PulseCard {
-        Text("BMI", fontWeight = FontWeight.SemiBold)
+    Column {
+        Text("Enter weight and height.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SmallField("Weight (kg)", weight, { weight = it }, Modifier.weight(1f))
             SmallField("Height (cm)", height, { height = it }, Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
-        Text(if (bmi != null) "BMI: ${"%.1f".format(bmi)} ($cat)" else "Enter weight and height", fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+        Text(if (bmi != null) "BMI: ${"%.1f".format(bmi)} ($cat)" else "BMI: -", fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
     }
 }

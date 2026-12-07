@@ -78,7 +78,8 @@ data class RxItem(
     val route: String = "oral",
     val frequency: String = "",
     val duration: String = "",
-    val instruction: String = ""
+    val instruction: String = "",
+    val fluid: String = "" // for IV/injectable: e.g. 100ml Normal saline
 )
 
 @Entity(tableName = "medicine_templates")

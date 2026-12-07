@@ -186,145 +186,128 @@ fun SettingsProfileScreen(vm: PulseViewModel, onBack: () -> Unit) {
 @Composable
 fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
     val settings by vm.settingsState.collectAsState()
-    val context = LocalContext.current
-    var busy by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
     var status by remember { mutableStateOf<String?>(null) }
-    var pendingAutoEnable by remember { mutableStateOf(false) }
-    var confirmRestore by remember { mutableStateOf<Uri?>(null) }
-    var restored by remember { mutableStateOf(false) }
-
-    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    var busy by remember { mutableStateOf(false) }
+    LaunchedEffect(settings.backupFolderUri) { vm.refreshBackupInfo() }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
-            BackupManager.persistPermission(context, uri)
-            vm.setBackupFolder(uri, BackupManager.folderName(context, uri))
+            vm.setBackupFolder(uri)
             status = "Backup folder selected."
-            if (pendingAutoEnable) {
-                vm.setAutoBackup(true)
-                pendingAutoEnable = false
+        }
+    }
+    val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            busy = true
+            status = "Restoring backup…"
+            vm.restoreBackup(uri) { r ->
+                status = r.message
+                if (r.ok) {
+                    (ctx as? android.app.Activity)?.let { act ->
+                        act.finishAffinity()
+                        act.startActivity(act.intent)
+                    }
+                    Process.killProcess(Process.myPid())
+                } else {
+                    busy = false
+                }
+            }
+        }
+    }
+    val mergePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            busy = true
+            status = "Merging backup into current data…"
+            vm.mergeBackup(uri) { r ->
+                busy = false
+                status = r.message
             }
         }
     }
 
-    val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) confirmRestore = uri
-    }
-
-    val lastBackup = remember(settings.lastBackupAt) {
-        if (settings.lastBackupAt <= 0L) "Never"
-        else SimpleDateFormat("d MMM yyyy, h:mm a", Locale.getDefault()).format(Date(settings.lastBackupAt))
-    }
+    val lastBackup = if (settings.lastBackupAt > 0L) {
+        SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(settings.lastBackupAt))
+    } else "Never"
 
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(bottom = 110.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = PaddingValues(bottom = 100.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { ScreenHeader("Backup & sync", "Keep your records safe", onBack = onBack) }
+        item { ScreenHeader("Backup & restore", "Local, offline, in your control", onBack = onBack) }
 
         item {
             PulseCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.FolderOpen, null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Backup folder", fontWeight = FontWeight.Medium)
-                        Text(
-                            settings.backupFolderName.ifBlank { "No folder selected" },
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
-                    }
-                    TextButton(onClick = { folderPicker.launch(null) }) {
-                        Text(if (settings.backupFolderUri.isBlank()) "Choose" else "Change")
+                        Text("Backup folder", fontWeight = FontWeight.SemiBold)
+                        Text(settings.backupFolderName.ifBlank { "No folder selected" }, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Backups are plain .zip files (database + settings) in the folder you pick. Everything stays on this device and works fully offline.",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Spacer(Modifier.height(8.dp))
+                Text("Last backup: $lastBackup", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Backups stored in folder: ${settings.backupCount}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = { folderPicker.launch(null) }, modifier = Modifier.weight(1f)) {
+                        Text(if (settings.backupFolderUri.isBlank()) "Choose folder" else "Change folder")
+                    }
+                    Button(
+                        onClick = {
+                            busy = true
+                            status = "Creating backup…"
+                            vm.backupNow { r -> busy = false; status = r.message }
+                        },
+                        enabled = !busy && settings.backupFolderUri.isNotBlank(),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Back up now") }
+                }
             }
         }
 
         item {
             PulseCard {
-                Text("Back up now", fontWeight = FontWeight.Medium)
-                Text("Last backup: $lastBackup", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(10.dp))
-                Button(
-                    onClick = {
-                        busy = true
-                        status = null
-                        vm.backupNow { r ->
-                            busy = false
-                            status = r.message
-                        }
-                    },
-                    enabled = !busy && settings.backupFolderUri.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    if (busy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                    } else {
-                        Icon(Icons.Rounded.Backup, null)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Encrypted backup (recommended)", fontWeight = FontWeight.SemiBold)
+                        Text("New backups are saved as encrypted .pulse.enc files (default on).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (busy) "Backing up…" else "Back up now")
+                    Switch(checked = settings.backupEncrypted, onCheckedChange = { vm.setBackupEncrypted(it) })
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("How many backups to keep", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                Text("Older backups are removed only after this limit. New backups are added, not replaced.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(5, 10, 20, 50).forEach { n ->
+                        FilterChip(selected = settings.backupKeepCount == n, onClick = { vm.setBackupKeepCount(n) }, label = { Text("$n") })
+                    }
+                }
+            }
+        }
+
+        item {
+            PulseCard {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Automatic backups", fontWeight = FontWeight.SemiBold)
+                        Text("Saves a copy to your folder on a schedule. Works offline.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = settings.autoBackup, onCheckedChange = { vm.setAutoBackup(it) }, enabled = settings.backupFolderUri.isNotBlank())
                 }
                 if (settings.backupFolderUri.isBlank()) {
                     Spacer(Modifier.height(6.dp))
-                    Text("Choose a folder first.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                    Text("Choose a folder to enable automatic backups.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                 }
-                status?.let {
-                    Spacer(Modifier.height(8.dp))
-                    Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                }
-            }
-        }
-
-        item {
-            PulseCard {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Automatic backup", fontWeight = FontWeight.Medium)
-                        Text(
-                            "Runs in the background into the selected folder, even when the app is closed. Keeps the latest 10 backups.",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = settings.autoBackup,
-                        onCheckedChange = { on ->
-                            status = null
-                            if (on && settings.backupFolderUri.isBlank()) {
-                                pendingAutoEnable = true
-                                folderPicker.launch(null)
-                            } else {
-                                vm.setAutoBackup(on)
-                            }
-                        }
-                    )
-                }
-                if (settings.autoBackup) {
-                    Spacer(Modifier.height(10.dp))
-                    Text("Frequency", fontWeight = FontWeight.Medium, fontSize = 13.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BackupFrequency.entries.forEach { f ->
-                            FilterChip(
-                                selected = settings.backupFrequency == f,
-                                onClick = { vm.setBackupFrequency(f) },
-                                label = { Text(f.label) }
-                            )
-                        }
+                Spacer(Modifier.height(8.dp))
+                Text("Frequency", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(BackupFrequency.Daily, BackupFrequency.Weekly, BackupFrequency.Monthly).forEach { f ->
+                        val selected = settings.backupFrequency == f
+                        FilterChip(selected = selected, onClick = { vm.setBackupFrequency(f) }, label = { Text(f.label) }, enabled = settings.autoBackup)
                     }
                 }
             }
@@ -332,65 +315,46 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
 
         item {
             PulseCard {
-                Text("Restore", fontWeight = FontWeight.Medium)
-                Text(
-                    "Replace the current data with a backup .zip. This cannot be undone — a safety backup is recommended first.",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Text("Restore / merge backup", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text("Merge adds missing data from a backup into this device (keeps current data). Replace restores the backup fully and restarts Pulse.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = { restorePicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Rounded.Restore, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Restore from backup file")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick = { mergePicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, enabled = !busy, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Rounded.AddCircle, null); Spacer(Modifier.width(6.dp)); Text("Merge")
+                    }
+                    OutlinedButton(onClick = { restorePicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, enabled = !busy, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Rounded.Restore, null); Spacer(Modifier.width(6.dp)); Text("Replace")
+                    }
                 }
             }
         }
 
         item {
             PulseCard {
-                InfoBlock(Icons.Rounded.CloudSync, "Google Drive sync (optional)", "Planned for a later build. Off by default — your data never leaves the device unless you enable it.")
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                InfoBlock(Icons.Rounded.Lock, "App lock", "PIN / biometric lock planned for a later build.")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("App lock", fontWeight = FontWeight.SemiBold)
+                        Text("Require fingerprint/face or device PIN when opening Pulse (uses Android lock).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = settings.appLockEnabled, onCheckedChange = { vm.setAppLockEnabled(it) })
+                }
             }
         }
-    }
 
-    confirmRestore?.let { uri ->
-        AlertDialog(
-            onDismissRequest = { confirmRestore = null },
-            title = { Text("Restore this backup?") },
-            text = { Text("Your current patients and visits will be replaced with the data in the backup file. Pulse will restart afterwards.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmRestore = null
-                    busy = true
-                    vm.restoreBackup(uri) { r ->
-                        busy = false
-                        status = r.message
-                        restored = r.ok
-                    }
-                }) { Text("Restore") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmRestore = null }) { Text("Cancel") }
+        item {
+            PulseCard(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Rounded.Info, null, tint = MaterialTheme.colorScheme.secondary)
+                    Spacer(Modifier.width(10.dp))
+                    Text("Backups are stored only in the folder you choose. Pulse never uploads your data anywhere. Encrypted backups are on by default.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                }
             }
-        )
-    }
+        }
 
-    if (restored) {
-        AlertDialog(
-            onDismissRequest = { },
-            title = { Text("Restore complete") },
-            text = { Text("Pulse needs to restart to load the restored data.") },
-            confirmButton = {
-                TextButton(onClick = { Process.killProcess(Process.myPid()) }) { Text("Restart now") }
-            }
-        )
+        status?.let { msg ->
+            item { PulseCard(color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)) { Text(msg, fontSize = 13.sp) } }
+        }
     }
 }
 
