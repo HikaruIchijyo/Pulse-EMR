@@ -53,6 +53,11 @@ data class AppSettings(
     val autoBackup: Boolean = false,
     val backupFrequency: BackupFrequency = BackupFrequency.Weekly,
     val lastBackupAt: Long = 0L,
+    val lastManualBackupAt: Long = 0L,
+    val lastAutoBackupAt: Long = 0L,
+    val lastRestoreAt: Long = 0L,
+    val lastSafSyncAt: Long = 0L,
+    val lastDriveSyncAt: Long = 0L,
     val backupEncrypted: Boolean = true,
     val backupKeepCount: Int = 10,
     val backupCount: Int = 0,
@@ -89,6 +94,11 @@ class SettingsStore(private val context: Context) {
         val AUTO_BACKUP = booleanPreferencesKey("auto_backup")
         val BACKUP_FREQ = stringPreferencesKey("backup_freq")
         val LAST_BACKUP = longPreferencesKey("last_backup")
+        val LAST_MANUAL_BACKUP = longPreferencesKey("last_manual_backup")
+        val LAST_AUTO_BACKUP = longPreferencesKey("last_auto_backup")
+        val LAST_RESTORE = longPreferencesKey("last_restore")
+        val LAST_SAF_SYNC = longPreferencesKey("last_saf_sync")
+        val LAST_DRIVE_SYNC = longPreferencesKey("last_drive_sync")
         val BACKUP_ENCRYPTED = booleanPreferencesKey("backup_encrypted")
         val BACKUP_KEEP = intPreferencesKey("backup_keep")
         val BACKUP_COUNT = intPreferencesKey("backup_count")
@@ -128,6 +138,11 @@ class SettingsStore(private val context: Context) {
             backupFrequency = runCatching { BackupFrequency.valueOf(p[K.BACKUP_FREQ] ?: "Weekly") }
                 .getOrDefault(BackupFrequency.Weekly),
             lastBackupAt = p[K.LAST_BACKUP] ?: 0L,
+            lastManualBackupAt = p[K.LAST_MANUAL_BACKUP] ?: 0L,
+            lastAutoBackupAt = p[K.LAST_AUTO_BACKUP] ?: 0L,
+            lastRestoreAt = p[K.LAST_RESTORE] ?: 0L,
+            lastSafSyncAt = p[K.LAST_SAF_SYNC] ?: 0L,
+            lastDriveSyncAt = p[K.LAST_DRIVE_SYNC] ?: 0L,
             backupEncrypted = p[K.BACKUP_ENCRYPTED] ?: true,
             backupKeepCount = p[K.BACKUP_KEEP] ?: 10,
             backupCount = p[K.BACKUP_COUNT] ?: 0,
@@ -155,6 +170,11 @@ class SettingsStore(private val context: Context) {
     suspend fun setAutoBackup(enabled: Boolean) { context.dataStore.edit { it[K.AUTO_BACKUP] = enabled } }
     suspend fun setBackupFrequency(freq: BackupFrequency) { context.dataStore.edit { it[K.BACKUP_FREQ] = freq.name } }
     suspend fun setLastBackup(at: Long) { context.dataStore.edit { it[K.LAST_BACKUP] = at } }
+    suspend fun setLastManualBackup(at: Long) { context.dataStore.edit { it[K.LAST_MANUAL_BACKUP] = at } }
+    suspend fun setLastAutoBackup(at: Long) { context.dataStore.edit { it[K.LAST_AUTO_BACKUP] = at } }
+    suspend fun setLastRestore(at: Long) { context.dataStore.edit { it[K.LAST_RESTORE] = at } }
+    suspend fun setLastSafSync(at: Long) { context.dataStore.edit { it[K.LAST_SAF_SYNC] = at } }
+    suspend fun setLastDriveSync(at: Long) { context.dataStore.edit { it[K.LAST_DRIVE_SYNC] = at } }
     suspend fun setBackupEncrypted(enabled: Boolean) { context.dataStore.edit { it[K.BACKUP_ENCRYPTED] = enabled } }
     suspend fun setBackupKeepCount(count: Int) { context.dataStore.edit { it[K.BACKUP_KEEP] = count.coerceIn(1, 100) } }
     suspend fun setBackupCount(count: Int) { context.dataStore.edit { it[K.BACKUP_COUNT] = count.coerceAtLeast(0) } }

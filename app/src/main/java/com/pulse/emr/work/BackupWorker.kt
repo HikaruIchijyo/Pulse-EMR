@@ -24,7 +24,7 @@ class BackupWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
         val uri = runCatching { android.net.Uri.parse(current.backupFolderUri) }.getOrNull()
             ?: return Result.success()
 
-        val result = BackupManager.backupNow(applicationContext, uri, settings)
+        val result = BackupManager.backupNow(applicationContext, uri, settings, BackupManager.BackupSource.AUTO)
         return if (result.ok) Result.success() else Result.retry()
     }
 }

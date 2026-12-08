@@ -732,12 +732,33 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
         }
 
         item {
+            PulseCard {
+                Text("Backup history", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                val fmt = { ts: Long -> if (ts <= 0L) "Never" else java.text.SimpleDateFormat("dd MMM yyyy, h:mm a", java.util.Locale.getDefault()).format(java.util.Date(ts)) }
+                BackupHistoryRow("Last manual backup", fmt(settings.lastManualBackupAt))
+                BackupHistoryRow("Last auto backup", fmt(settings.lastAutoBackupAt))
+                BackupHistoryRow("Last restore", fmt(settings.lastRestoreAt))
+            }
+        }
+
+        item {
             PulseCard(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Icon(Icons.Rounded.Info, null, tint = MaterialTheme.colorScheme.secondary)
                     Spacer(Modifier.width(10.dp))
                     Text("Local backups stay in the folder you choose. Encrypted backups are on by default.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                 }
+            }
+        }
+
+        item {
+            PulseCard {
+                Text("Sync history", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                val fmt = { ts: Long -> if (ts <= 0L) "Never" else java.text.SimpleDateFormat("dd MMM yyyy, h:mm a", java.util.Locale.getDefault()).format(java.util.Date(ts)) }
+                BackupHistoryRow("Last folder (SAF) sync", fmt(settings.lastSafSyncAt))
+                BackupHistoryRow("Last Google Drive sync", fmt(settings.lastDriveSyncAt))
             }
         }
 
@@ -758,6 +779,14 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
             }
         }
 
+    }
+}
+
+@Composable
+private fun BackupHistoryRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text(value, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -973,6 +1002,16 @@ fun SettingsDriveScreen(vm: PulseViewModel, onBack: () -> Unit) {
             }
         }
 
+        item {
+            PulseCard {
+                Text("Sync history", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                val fmt = { ts: Long -> if (ts <= 0L) "Never" else java.text.SimpleDateFormat("dd MMM yyyy, h:mm a", java.util.Locale.getDefault()).format(java.util.Date(ts)) }
+                BackupHistoryRow("Last folder (SAF) sync", fmt(settings.lastSafSyncAt))
+                BackupHistoryRow("Last Google Drive sync", fmt(settings.lastDriveSyncAt))
+            }
+        }
+
         status?.let { msg ->
             item {
                 PulseCard(color = if (msg.startsWith("Google sign-in failed")) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)) {
@@ -1102,7 +1141,7 @@ fun SettingsScoresScreen(vm: PulseViewModel, onBack: () -> Unit, onAddCustom: ()
             }
         }
         if (customScores.isNotEmpty()) {
-            item { SectionHeader("Custom scores") }
+            item { SectionHeader("Custom scores (supported)") }
             item {
                 PulseCard {
                     customScores.forEachIndexed { index, score ->

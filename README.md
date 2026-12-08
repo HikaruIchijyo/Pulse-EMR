@@ -6,7 +6,7 @@
 
 Kotlin · Jetpack Compose · Material 3 · Room · Fully local
 
-[![Latest pre-release](https://img.shields.io/github/v/release/HikaruIchijyo/Pulse-EMR?include_prereleases&label=pre-release&color=0f9d8a)](https://github.com/HikaruIchijyo/Pulse-EMR/releases)
+[![Latest release](https://img.shields.io/github/v/release/HikaruIchijyo/Pulse-EMR?label=release&color=0f9d8a)](https://github.com/HikaruIchijyo/Pulse-EMR/releases)
 [![Android CI](https://github.com/HikaruIchijyo/Pulse-EMR/actions/workflows/android.yml/badge.svg)](https://github.com/HikaruIchijyo/Pulse-EMR/actions/workflows/android.yml)
 [![Changelog](https://img.shields.io/badge/changelog-CHANGELOG.md-blue)](CHANGELOG.md)
 
@@ -32,8 +32,7 @@ Your clinic data is not uploaded anywhere unless *you* export it.
 - 🎨 **Modern, one-handed UI** — floating navigation, bottom sheets, AMOLED black
   and Material You-style accents.
 
-> **Pre-release software.** Pulse is under active development. Always review
-> generated prescriptions and keep independent backups of clinical data.
+> **Clinical note.** Always review generated prescriptions and keep independent backups of clinical data.
 
 ---
 
@@ -211,7 +210,7 @@ app/src/main/java/com/pulse/emr/
 - [x] PIN / biometric app lock
 - [x] Encrypted backups (default)
 - [x] Delete all data (with safety backup)
-- [ ] More clinical scoring systems (custom scores supported)
+- [x] Custom clinical scores (supported)
 - [ ] Urdu / RTL interface
 - [ ] Attachments (lab reports, scans)
 - [ ] Multi-doctor / multi-clinic profiles

@@ -46,6 +46,7 @@ object BackupManager {
 
     data class Result(val ok: Boolean, val message: String, val uri: Uri? = null)
     data class BackupInfo(val count: Int, val lastModified: Long)
+    enum class BackupSource { MANUAL, AUTO, SAF_SYNC, DRIVE_SYNC }
 
     fun persistPermission(context: Context, uri: Uri) {
         runCatching {
@@ -80,7 +81,7 @@ object BackupManager {
     }
 
     /** Create a new backup in the given folder. Adds a file (merge), never replaces. */
-    suspend fun backupNow(context: Context, treeUri: Uri, settings: SettingsStore): Result =
+    suspend fun backupNow(context: Context, treeUri: Uri, settings: SettingsStore, source: BackupSource = BackupSource.MANUAL): Result =
         withContext(Dispatchers.IO) {
             runCatching {
                 val s = settings.current()
@@ -157,7 +158,14 @@ object BackupManager {
                 val keep = s.backupKeepCount.coerceIn(1, 100)
                 prune(tree, keep)
                 val infoNow = getBackupInfo(context, treeUri)
-                settings.setLastBackup(System.currentTimeMillis())
+                val now = System.currentTimeMillis()
+                settings.setLastBackup(now)
+                when (source) {
+                    BackupSource.MANUAL -> settings.setLastManualBackup(now)
+                    BackupSource.AUTO -> settings.setLastAutoBackup(now)
+                    BackupSource.SAF_SYNC -> settings.setLastSafSync(now)
+                    BackupSource.DRIVE_SYNC -> settings.setLastDriveSync(now)
+                }
                 settings.setBackupCount(infoNow.count)
                 val encLabel = if (encrypted) "encrypted" else "plain"
                 Result(true, "Backup saved ($encLabel). ${infoNow.count} backup(s) stored in ${tree.name ?: "folder"}.", target.uri)
@@ -319,8 +327,9 @@ object BackupManager {
                 } else {
                     "No existing backup found in folder (first sync)."
                 }
-                val up = backupNow(context, treeUri, settings)
+                val up = backupNow(context, treeUri, settings, BackupSource.SAF_SYNC)
                 if (!up.ok) return@withContext Result(false, "Merged from folder, but upload failed: ${up.message}")
+                settings.setLastSafSync(System.currentTimeMillis())
                 val prefix = if (latest != null) "Two-way sync complete. " else "Sync complete. "
                 Result(true, prefix + mergeMsg.replace("Merge complete. ", "Merged: ") + " " + up.message)
             }.getOrElse { e -> Result(false, "Folder sync failed: ${e.message ?: "unknown error"}") }
@@ -444,7 +453,9 @@ object BackupManager {
                 val url = "$DRIVE_UPLOAD/files?uploadType=multipart"
                 driveRequest(accessToken, "POST", url, bodyBytes, "multipart/related; boundary=$boundary")
             }
-            settings.setLastBackup(System.currentTimeMillis())
+            val now = System.currentTimeMillis()
+            settings.setLastBackup(now)
+            settings.setLastDriveSync(now)
             Result(true, "Encrypted backup synced to Google Drive.")
         } catch (e: Exception) {
             Result(false, "Drive upload failed: ${e.message ?: "unknown error"}")

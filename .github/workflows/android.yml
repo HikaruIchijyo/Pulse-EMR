@@ -46,14 +46,14 @@ jobs:
         run: |
           mkdir -p dist
           apk=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
-          cp "$apk" dist/Pulse-EMR-${{ github.ref_name }}.apk
+          cp "$apk" dist/PulseEMR-${{ github.ref_name }}.apk
           ls -lh dist/
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Pulse-EMR-${{ github.ref_name }}
-          path: dist/Pulse-EMR-*.apk
+          name: PulseEMR-${{ github.ref_name }}
+          path: dist/PulseEMR-*.apk
 
       - name: Prepare release notes
         if: startsWith(github.ref, 'refs/tags/v')
@@ -62,26 +62,26 @@ jobs:
           set -euo pipefail
           ver="${GITHUB_REF_NAME#v}"
           {
-            echo "## Pulse EMR ${GITHUB_REF_NAME} (pre-release)"
+            echo "## Pulse EMR ${GITHUB_REF_NAME}"
             echo
             echo "Offline-first Android EMR for clinics. Minified (R8 / shrunk resources) release APK."
             echo
             awk -v h="## [$ver]" 'index($0, h) == 1 { p = 1; next } p && /^## \[/ { exit } p' CHANGELOG.md
             echo
             echo "### Install"
-            echo "1. Download \`Pulse-EMR-${GITHUB_REF_NAME}.apk\` below."
+            echo "1. Download \`PulseEMR-${GITHUB_REF_NAME}.apk\` below."
             echo "2. Open it on your Android phone (Android 8.0+) and allow installs from this source."
             echo
-            echo "> Pre-release software. Always review generated prescriptions and keep independent backups."
+            echo "> Always review generated prescriptions and keep independent backups of clinical data."
           } > dist/release-notes.md
           cat dist/release-notes.md
 
-      - name: Create pre-release
+      - name: Create release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          prerelease: true
+          prerelease: false
           name: Pulse EMR ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
-          files: dist/Pulse-EMR-${{ github.ref_name }}.apk
+          files: dist/PulseEMR-${{ github.ref_name }}.apk
           body_path: dist/release-notes.md

@@ -50,6 +50,7 @@ class MainActivity : FragmentActivity() {
         setContent {
             val vm: PulseViewModel = viewModel(factory = PulseViewModel.factory(app.repository, app.settings, app))
             val settings by vm.settingsState.collectAsState()
+            val settingsLoaded by vm.settingsLoaded.collectAsState()
             val startDestination = if (settings.onboardingDone) Dest.Home else Dest.Onboarding
             var unlocked by remember { mutableStateOf(false) }
             var authError by remember { mutableStateOf<String?>(null) }
@@ -87,7 +88,11 @@ class MainActivity : FragmentActivity() {
             }
             PulseTheme(settings.themeMode, settings.accent) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    if (!settings.appLockEnabled || unlocked) {
+                    if (!settingsLoaded) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                        }
+                    } else if (!settings.appLockEnabled || unlocked) {
                         PulseNav(vm, filledNav = settings.filledNav, startDestination = startDestination)
                     } else {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

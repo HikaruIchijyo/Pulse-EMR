@@ -18,7 +18,10 @@ class PulseViewModel(
     private val settings: SettingsStore,
     private val appContext: Context
 ) : ViewModel() {
-    val settingsState = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppSettings())
+    private val _settingsLoaded = MutableStateFlow(false)
+    val settingsLoaded = _settingsLoaded.asStateFlow()
+    val settingsState = settings.settings.onEach { _settingsLoaded.value = true }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
     val patients = repo.patients.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val recentPatients = repo.recentPatients().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val allVisits = repo.allVisits().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -136,15 +139,19 @@ class PulseViewModel(
             onResult(BackupManager.Result(false, "Backup folder is invalid. Pick it again."))
             return@launch
         }
-        onResult(BackupManager.backupNow(appContext, uri, settings))
+        onResult(BackupManager.backupNow(appContext, uri, settings, BackupManager.BackupSource.MANUAL))
     }
 
     fun restoreBackup(uri: Uri, onResult: (BackupManager.Result) -> Unit) = viewModelScope.launch {
-        onResult(BackupManager.restore(appContext, uri))
+        val r = BackupManager.restore(appContext, uri)
+        if (r.ok) settings.setLastRestore(System.currentTimeMillis())
+        onResult(r)
     }
 
     fun mergeBackup(uri: Uri, onResult: (BackupManager.Result) -> Unit) = viewModelScope.launch {
-        onResult(BackupManager.mergeIntoCurrent(appContext, uri, repo))
+        val r = BackupManager.mergeIntoCurrent(appContext, uri, repo)
+        if (r.ok) settings.setLastRestore(System.currentTimeMillis())
+        onResult(r)
     }
 
     fun deleteAllData(onDone: (BackupManager.Result) -> Unit) = viewModelScope.launch(Dispatchers.IO) {
@@ -193,8 +200,9 @@ class PulseViewModel(
         val r = BackupManager.syncToDrive(appContext, token, settings)
         if (!r.ok && r.message.contains("401")) {
             val retry = freshDriveToken(null)
-            if (retry != null && retry != token) { onResult(BackupManager.syncToDrive(appContext, retry, settings)); return@launch }
+            if (retry != null && retry != token) { val rr = BackupManager.syncToDrive(appContext, retry, settings); if (rr.ok) settings.setLastDriveSync(System.currentTimeMillis()); onResult(rr); return@launch }
         }
+        if (r.ok) settings.setLastDriveSync(System.currentTimeMillis())
         onResult(r)
     }
 
@@ -204,8 +212,9 @@ class PulseViewModel(
         val r = BackupManager.syncFromDrive(appContext, token, repo)
         if (!r.ok && r.message.contains("401")) {
             val retry = freshDriveToken(null)
-            if (retry != null && retry != token) { onResult(BackupManager.syncFromDrive(appContext, retry, repo)); return@launch }
+            if (retry != null && retry != token) { val rr = BackupManager.syncFromDrive(appContext, retry, repo); if (rr.ok) settings.setLastDriveSync(System.currentTimeMillis()); onResult(rr); return@launch }
         }
+        if (r.ok) settings.setLastDriveSync(System.currentTimeMillis())
         onResult(r)
     }
 
@@ -215,8 +224,9 @@ class PulseViewModel(
         val r = BackupManager.syncNow(appContext, token, settings, repo)
         if (!r.ok && r.message.contains("401")) {
             val retry = freshDriveToken(null)
-            if (retry != null && retry != token) { onResult(BackupManager.syncNow(appContext, retry, settings, repo)); return@launch }
+            if (retry != null && retry != token) { val rr = BackupManager.syncNow(appContext, retry, settings, repo); if (rr.ok) settings.setLastDriveSync(System.currentTimeMillis()); onResult(rr); return@launch }
         }
+        if (r.ok) settings.setLastDriveSync(System.currentTimeMillis())
         onResult(r)
     }
 
