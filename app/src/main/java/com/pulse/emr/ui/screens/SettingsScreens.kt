@@ -24,6 +24,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -1055,20 +1056,14 @@ fun SettingsScoresScreen(vm: PulseViewModel, onBack: () -> Unit, onAddCustom: ()
 
 @Composable
 fun SettingsToolsScreen(onBack: () -> Unit, onOpen: (Dest) -> Unit) {
-    val entries = listOf(
-        SettingsEntry(Icons.Rounded.Medication, "Medicines", "Brand + formula starter list", Dest.SettingsMedicines),
-        SettingsEntry(Icons.Rounded.MedicalServices, "Diagnoses", "Diagnosis library and quick suggestions", Dest.SettingsDiagnoses),
-        SettingsEntry(Icons.Rounded.Sick, "Symptoms", "Categorised symptom list", Dest.SettingsSymptoms),
-        SettingsEntry(Icons.Rounded.Calculate, "Clinical scores", "Enable scores and add custom ones", Dest.SettingsScores)
-    )
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { ScreenHeader("Tools", "Clinical libraries & calculators", onBack = onBack) }
         item {
-            PulseCard {
-                entries.forEachIndexed { index, entry ->
-                    SettingsRow(entry.icon, entry.title, entry.body) { onOpen(entry.dest) }
-                    if (index != entries.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                }
+            SettingsGroup {
+                SettingsRow(Icons.Rounded.Medication, "Medicines", "Brand + formula starter list", onClick = { onOpen(Dest.SettingsMedicines) }, trailing = { Chevron() })
+                SettingsRow(Icons.Rounded.MedicalServices, "Diagnoses", "Diagnosis library and quick suggestions", onClick = { onOpen(Dest.SettingsDiagnoses) }, showDivider = true, trailing = { Chevron() })
+                SettingsRow(Icons.Rounded.Sick, "Symptoms", "Categorised symptom list", onClick = { onOpen(Dest.SettingsSymptoms) }, showDivider = true, trailing = { Chevron() })
+                SettingsRow(Icons.Rounded.Calculate, "Clinical scores", "Enable scores and add custom ones", onClick = { onOpen(Dest.SettingsScores) }, showDivider = true, trailing = { Chevron() })
             }
         }
     }
