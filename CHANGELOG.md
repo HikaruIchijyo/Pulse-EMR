@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.16
+
+- Settings screen redesigned (profile card, grouped sections, appearance-first, Drive/folder sync status).
+
 ## v0.1.15
 
 - SAF folder sync (no Google Cloud/sign-in): pick a Google Drive folder (or any folder) and use two-way Sync now (merge from folder, then back up). No OAuth/console setup needed.

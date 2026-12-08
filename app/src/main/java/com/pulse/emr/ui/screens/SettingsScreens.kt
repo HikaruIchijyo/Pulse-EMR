@@ -5,13 +5,18 @@ import android.os.Process
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.*
@@ -24,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pulse.emr.data.Accent
@@ -47,131 +53,296 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private data class SettingsEntry(val icon: ImageVector, val title: String, val body: String, val dest: Dest)
+private data class SettingsUiState(
+    val doctorName: String,
+    val clinic: String,
+    val speciality: String,
+    val regNo: String,
+    val appearanceSummary: String,
+    val letterheadName: String,
+    val backupFrequency: String,
+    val driveSignedIn: Boolean,
+    val appLockEnabled: Boolean,
+    val versionName: String,
+)
 
 @Composable
 fun SettingsHomeScreen(vm: PulseViewModel, onOpen: (Dest) -> Unit) {
     val settings by vm.settingsState.collectAsState()
-    var query by remember { mutableStateOf("") }
-    val q = query.trim().lowercase(Locale.getDefault())
-
-    val entries = listOf(
-        SettingsEntry(Icons.Rounded.Palette, "Appearance", "Theme, AMOLED & accent color", Dest.SettingsAppearance),
-        SettingsEntry(Icons.Rounded.Badge, "Doctor & clinic profile", "Name, PMDC, clinic details", Dest.SettingsProfile),
-        SettingsEntry(Icons.Rounded.Description, "Prescription letterhead", "PHC format & templates", Dest.SettingsLetterhead),
-        SettingsEntry(Icons.Rounded.Backup, "Backup & Google Drive sync", "Local backups and Google Drive sync", Dest.SettingsBackup),
-        SettingsEntry(Icons.Rounded.Lock, "Privacy & security", "App lock and data safety", Dest.SettingsPrivacy),
-        SettingsEntry(Icons.Rounded.Build, "Tools", "Medicines, diagnoses, symptoms, scores", Dest.SettingsTools),
-        SettingsEntry(Icons.Rounded.Info, "About", "Version & data info", Dest.SettingsAbout),
+    val p = settings.profile
+    val state = SettingsUiState(
+        doctorName = p.doctorName.ifBlank { "Your name" },
+        clinic = listOf(p.clinicName, p.hospitalName).firstOrNull { it.isNotBlank() } ?: "Add clinic",
+        speciality = listOf(p.qualification, p.specialization).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "Add qualification" },
+        regNo = p.pmdc.ifBlank { "—" },
+        appearanceSummary = "${settings.themeMode.name} · ${settings.accent.name} accent",
+        letterheadName = when (settings.letterhead) {
+            Letterhead.PHC -> "PHC"
+            Letterhead.Minimal -> "Minimal"
+            Letterhead.ModernCard -> "Modern Card"
+            Letterhead.Classic -> "Classic"
+            Letterhead.Compact -> "Compact"
+        },
+        backupFrequency = if (settings.autoBackup) settings.backupFrequency.label else "Off",
+        driveSignedIn = settings.driveEmail.isNotBlank() || settings.backupFolderUri.isNotBlank(),
+        appLockEnabled = settings.appLockEnabled,
+        versionName = runCatching {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "1.0"
+        }.getOrDefault("1.0")
     )
-    val filtered = entries.filter {
-        q.isBlank() || it.title.lowercase(Locale.getDefault()).contains(q) || it.body.lowercase(Locale.getDefault()).contains(q)
-    }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { ScreenHeader("Settings", "Manage your EMR") }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text("Settings", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
 
-        // Profile / avatar card with Google Drive status
-        item {
-            PulseCard {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(64.dp)) {
-                        Box(contentAlignment = Alignment.Center) {
-                            val initial = settings.profile.doctorName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "D"
-                            Text(initial, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            settings.profile.doctorName.ifBlank { "Your name" },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
-                        )
-                        val sub = listOf(settings.profile.designation, settings.profile.qualification).filter { it.isNotBlank() }.joinToString(" • ")
-                        Text(
-                            sub.ifBlank { "Tap profile to add details" },
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2
-                        )
-                    }
-                    IconButton(onClick = { onOpen(Dest.SettingsProfile) }) {
-                        Icon(Icons.Rounded.Edit, contentDescription = "Edit profile", tint = MaterialTheme.colorScheme.primary)
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    Modifier.fillMaxWidth().clickable { onOpen(Dest.SettingsBackup) }.padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Rounded.CloudDone, null, tint = if (settings.driveEmail.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Backup & sync", fontWeight = FontWeight.Medium, fontSize = 14.sp)
-                        val syncStatus = when {
-                            settings.backupFolderUri.isNotBlank() && settings.driveEmail.isNotBlank() -> "Folder: ${settings.backupFolderName.ifBlank { "selected" }} • Google: ${settings.driveEmail}"
-                            settings.backupFolderUri.isNotBlank() -> "Folder: ${settings.backupFolderName.ifBlank { "selected" }} (no sign-in needed)"
-                            settings.driveEmail.isNotBlank() -> "Google connected as ${settings.driveEmail}"
-                            else -> "Not set up • tap to choose folder or sign in"
-                        }
-                        Text(
-                            syncStatus,
-                            fontSize = 12.sp,
-                            color = if (settings.backupFolderUri.isNotBlank() || settings.driveEmail.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2
-                        )
-                    }
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
+        ProfileCard(state, onEdit = { onOpen(Dest.SettingsProfile) }, onChangePhoto = { onOpen(Dest.SettingsProfile) })
 
-        item {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Search settings") },
-                leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, null) }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp)
+        SectionLabel("Personalise")
+        SettingsGroup {
+            SettingsRow(
+                icon = Icons.Rounded.Palette,
+                title = "Appearance",
+                subtitle = state.appearanceSummary,
+                onClick = { onOpen(Dest.SettingsAppearance) },
+                trailing = { AccentDots() },
             )
         }
-        if (filtered.isEmpty()) {
-            item {
-                PulseCard { Text("No settings match \"$query\".", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp) }
-            }
-        } else {
-            items(filtered) { entry ->
-                PulseCard {
-                    SettingsRow(entry.icon, entry.title, entry.body) { onOpen(entry.dest) }
+
+        SectionLabel("Clinical")
+        SettingsGroup {
+            SettingsRow(
+                icon = Icons.Rounded.MedicalServices,
+                title = "Tools",
+                subtitle = "Medicines, diagnoses, symptoms, scores",
+                onClick = { onOpen(Dest.SettingsTools) },
+                trailing = { Chevron() },
+            )
+            SettingsRow(
+                icon = Icons.Rounded.Description,
+                title = "Prescription letterhead",
+                subtitle = "Template for printed prescriptions",
+                onClick = { onOpen(Dest.SettingsLetterhead) },
+                showDivider = true,
+                trailing = { ValueChip(state.letterheadName) },
+            )
+        }
+
+        SectionLabel("Data & security")
+        SettingsGroup {
+            SettingsRow(
+                icon = Icons.Rounded.Backup,
+                title = "Backup & restore",
+                subtitle = "Encrypted backup, merge or replace",
+                onClick = { onOpen(Dest.SettingsBackup) },
+                trailing = { ValueChip(state.backupFrequency) },
+            )
+            SettingsRow(
+                icon = Icons.Rounded.Cloud,
+                title = "Google Drive / folder sync",
+                subtitle = "Two-way sync (no sign-in needed with folder)",
+                onClick = { onOpen(Dest.SettingsBackup) },
+                showDivider = true,
+                trailing = { ValueChip(if (state.driveSignedIn) "Connected" else "Not set up") },
+            )
+            SettingsRow(
+                icon = Icons.Rounded.Lock,
+                title = "Privacy & security",
+                subtitle = "App lock, data stays on this device",
+                onClick = { onOpen(Dest.SettingsPrivacy) },
+                showDivider = true,
+                trailing = { Chevron() },
+            )
+        }
+
+        SectionLabel("About")
+        SettingsGroup {
+            SettingsRow(
+                icon = Icons.Rounded.Info,
+                title = "About Pulse EMR",
+                subtitle = "Offline-first electronic medical record",
+                onClick = { onOpen(Dest.SettingsAbout) },
+                trailing = { ValueChip("v${state.versionName}") },
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+/* ---------- Profile ---------- */
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProfileCard(state: SettingsUiState, onEdit: () -> Unit, onChangePhoto: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = cs.surfaceContainerLow,
+        border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(Modifier.size(76.dp)) {
+                    Box(
+                        Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CircleShape).background(cs.primary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            initialsOf(state.doctorName),
+                            color = cs.onPrimary,
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                    IconButton(
+                        onClick = onChangePhoto,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(4.dp, 4.dp)
+                            .size(30.dp)
+                            .background(cs.surfaceContainerHigh, androidx.compose.foundation.shape.CircleShape)
+                            .border(3.dp, cs.surfaceContainerLow, androidx.compose.foundation.shape.CircleShape),
+                    ) {
+                        Icon(Icons.Rounded.CameraAlt, "Change photo", Modifier.size(14.dp), tint = cs.onSurface)
+                    }
                 }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        state.doctorName,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text("${state.clinic} · ${state.speciality}", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Reg. no. ${state.regNo}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ValueChip("Offline-first", highlighted = true)
+                ValueChip("Encrypted backup", highlighted = true)
+                ValueChip(if (state.appLockEnabled) "App lock on" else "App lock off", highlighted = state.appLockEnabled)
+            }
+            Button(onClick = onEdit, modifier = Modifier.fillMaxWidth().height(48.dp), shape = androidx.compose.foundation.shape.CircleShape) {
+                Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Edit profile", fontWeight = FontWeight.Bold)
             }
         }
     }
 }
 
+private fun initialsOf(name: String): String =
+    name.split(" ", ".").filter { it.isNotBlank() && !it.equals("Dr", true) }
+        .take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "DR" }
+
+/* ---------- Reusable pieces ---------- */
+
 @Composable
-private fun SettingsRow(icon: ImageVector, title: String, body: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(10.dp).size(20.dp))
+fun SectionLabel(text: String) {
+    Text(
+        text.uppercase(),
+        modifier = Modifier.padding(start = 12.dp, top = 10.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.2.sp,
+    )
+}
+
+@Composable
+fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = cs.surfaceContainerLow,
+        border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant),
+    ) {
+        Column(Modifier.padding(vertical = 6.dp), content = content)
+    }
+}
+
+@Composable
+fun SettingsRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    showDivider: Boolean = false,
+    trailing: @Composable () -> Unit = {},
+) {
+    val cs = MaterialTheme.colorScheme
+    if (showDivider) HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.6f))
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 68.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        IconTile(icon)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
         }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.Medium, maxLines = 1)
-            Text(body, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        trailing()
+    }
+}
+
+@Composable
+fun IconTile(icon: ImageVector, size: androidx.compose.ui.unit.Dp = 44.dp, circle: Boolean = false) {
+    val cs = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .size(size)
+            .clip(if (circle) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(15.dp))
+            .background(cs.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, Modifier.size(22.dp), tint = cs.primary)
+    }
+}
+
+@Composable
+fun ValueChip(text: String, highlighted: Boolean = false) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = if (highlighted) cs.primaryContainer else Color.Transparent,
+        border = if (highlighted) null else androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant),
+    ) {
+        Text(
+            text,
+            Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = if (highlighted) cs.primary else cs.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun Chevron() = Icon(
+    Icons.AutoMirrored.Rounded.KeyboardArrowRight, null,
+    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
+@Composable
+private fun AccentDots() {
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        listOf(0xFF2DD4BF, 0xFF6366F1, 0xFFF43F5E).forEach {
+            Box(Modifier.size(14.dp).background(Color(it), androidx.compose.foundation.shape.CircleShape))
         }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
