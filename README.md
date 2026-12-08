@@ -26,7 +26,7 @@ Your clinic data is not uploaded anywhere unless *you* export it.
 - 🏥 **Complete workflow** — register a patient, record history and examination,
   plan treatment, print the prescription and schedule the follow-up.
 - 📴 **Offline by design** — no login, no server, no background uploads.
-- 💾 **Real backups** — manual and scheduled `.zip` backups to a folder you choose.
+- 💾 **Real backups** — manual and scheduled encrypted backups to a folder you choose (Google Drive folder supported via folder picker).
 - 🖨️ **Print-ready prescriptions** — PHC-recommended letterhead plus modern
   templates, exported as PDF and sent to any printer.
 - 🎨 **Modern, one-handed UI** — floating navigation, bottom sheets, AMOLED black
@@ -111,10 +111,15 @@ summary.
 - **Manual backup** to any folder through Android's system folder picker.
 - **Automatic backup** in the background: **daily**, **weekly** or **monthly**,
   scheduled with WorkManager.
-- Backups are self-contained `.zip` files: SQLite database + app settings.
-- The **latest 10** backups are kept automatically.
-- **Restore** from a backup file, with a confirmation step and app restart.
-- 100% offline — no cloud account involved.
+- Backups are encrypted by default (`.pulse.enc`) and also support legacy `.zip` backups.
+- **Merge** or **replace** restore, with a confirmation step and app restart.
+- **Google Drive / folder sync** — pick a Drive (or any) folder via the system picker for two-way sync (merge then backup). No Google sign-in or Google Cloud setup required.
+- Optional **Google account sign-in** (advanced) for direct Drive API sync.
+- 100% offline by default — cloud/folder sync only runs when you choose it.
+
+### 🔒 Privacy & security
+- **App lock** (fingerprint / face / device PIN).
+- **Delete all data** with a safety backup option (backup files are not deleted).
 
 ### 🎨 Appearance & usability
 - **System / Light / Dark / AMOLED black** themes (true black for OLED screens).
@@ -172,9 +177,9 @@ pulse_settings.pb           DataStore — theme, profile, backup preferences
   manually copy a backup.
 
 ### Backup safety notes
-- Backups are **not encrypted** — choose a folder and destination you trust.
-- Restoring replaces current data; make a fresh backup first.
-- Keep occasional copies outside the phone (SD card, computer, encrypted drive).
+- Backups are **encrypted by default** (`.pulse.enc`). Legacy unencrypted `.zip` backups can still be restored.
+- Restoring replaces current data (Merge keeps both where possible); make a fresh backup first.
+- Keep occasional copies outside the phone (SD card, computer, trusted drive).
 
 ---
 
@@ -201,9 +206,12 @@ app/src/main/java/com/pulse/emr/
 
 ## Roadmap
 
-- [ ] Optional Google Drive sync (explicit opt-in, keep-both conflict handling)
-- [ ] PIN / biometric app lock
-- [ ] Encrypted backups
+- [x] Google Drive / folder sync (SAF folder picker, two-way merge, no Google Cloud setup)
+- [x] Optional Google account sign-in for direct Drive API sync (advanced)
+- [x] PIN / biometric app lock
+- [x] Encrypted backups (default)
+- [x] Delete all data (with safety backup)
+- [ ] More clinical scoring systems (custom scores supported)
 - [ ] Urdu / RTL interface
 - [ ] Attachments (lab reports, scans)
 - [ ] Multi-doctor / multi-clinic profiles

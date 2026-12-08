@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.18
+- Fixed card colors: restored app's original theme colors (other screens unchanged) and made settings cards use the same `surfaceContainer` card style.
+- Separated Google Drive/folder sync into its own settings screen; Backup & restore now shows only backup/restore settings.
+- Moved Delete all data to Privacy & security (with backup-before-delete safety).
+- Updated README and roadmap to reflect shipped backup/sync/security features.
+
 ## v0.1.17
 - Separated Google Drive/folder sync into its own settings screen; Backup & restore now shows only backup/restore settings.
 - Moved Delete all data to Privacy & security (with backup-before-delete safety).

@@ -34,16 +34,12 @@ fun PulseTheme(mode: ThemeMode, accent: Accent, content: @Composable () -> Unit)
             primary = accentDark, onPrimary = Color(0xFF04201C),
             primaryContainer = accentDark.copy(alpha = 0.18f),
             onPrimaryContainer = accentDark,
-            background = if (amoled) Color(0xFF000000) else Color(0xFF0D1516),
-            surface = if (amoled) Color(0xFF000000) else Color(0xFF0D1516),
-            surfaceContainerLowest = if (amoled) Color(0xFF0A0D0D) else Color(0xFF0A1213),
-            surfaceContainerLow = if (amoled) Color(0xFF131717) else Color(0xFF141D1E),
-            surfaceContainer = if (amoled) Color(0xFF1A1F1F) else Color(0xFF182223),
-            surfaceContainerHigh = if (amoled) Color(0xFF232828) else Color(0xFF202C2D),
-            surfaceContainerHighest = if (amoled) Color(0xFF2C3232) else Color(0xFF283536),
-            onSurface = Color(0xFFE8F3F2), onSurfaceVariant = Color(0xFF9AB3B1),
-            outlineVariant = if (amoled) Color(0xFF2A3232) else Color(0xFF263334),
-            error = Color(0xFFFB7185)
+            background = if (amoled) Color.Black else Color(0xFF081214),
+            surface = if (amoled) Color.Black else Color(0xFF081214),
+            surfaceContainer = if (amoled) Color(0xFF0B0F10) else Color(0xFF101C1F),
+            surfaceContainerHigh = if (amoled) Color(0xFF15191A) else Color(0xFF172629),
+            onSurface = Color(0xFFE8F3F2), onSurfaceVariant = Color(0xFF8BA5A3),
+            outlineVariant = Color(0x17FFFFFF), error = Color(0xFFFB7185)
         )
     } else {
         lightColorScheme(
@@ -51,13 +47,9 @@ fun PulseTheme(mode: ThemeMode, accent: Accent, content: @Composable () -> Unit)
             primaryContainer = accentLight.copy(alpha = 0.12f),
             onPrimaryContainer = accentLight,
             background = Color(0xFFEEF5F4), surface = Color(0xFFEEF5F4),
-            surfaceContainerLowest = Color(0xFFFFFFFF),
-            surfaceContainerLow = Color(0xFFF7FAFA),
-            surfaceContainer = Color(0xFFFFFFFF),
-            surfaceContainerHigh = Color(0xFFE8F1F0),
-            surfaceContainerHighest = Color(0xFFDDEAE9),
+            surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFE3EEED),
             onSurface = Color(0xFF0C2826), onSurfaceVariant = Color(0xFF587471),
-            outlineVariant = Color(0xFFE0EAE9), error = Color(0xFFBE123C)
+            outlineVariant = Color(0x1A000000), error = Color(0xFFBE123C)
         )
     }
     MaterialTheme(colorScheme = scheme, typography = Typography(), content = content)
