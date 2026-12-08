@@ -149,7 +149,7 @@ fun SettingsHomeScreen(vm: PulseViewModel, onOpen: (Dest) -> Unit) {
                 icon = Icons.Rounded.Cloud,
                 title = "Google Drive / folder sync",
                 subtitle = "Two-way sync (no sign-in needed with folder)",
-                onClick = { onOpen(Dest.SettingsBackup) },
+                onClick = { onOpen(Dest.SettingsDrive) },
                 showDivider = true,
                 trailing = { ValueChip(if (state.driveSignedIn) "Connected" else "Not set up") },
             )
@@ -185,7 +185,7 @@ private fun ProfileCard(state: SettingsUiState, onEdit: () -> Unit, onChangePhot
     val cs = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(28.dp),
-        color = cs.surfaceContainerLow,
+        color = cs.surfaceContainer,
         border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -209,7 +209,7 @@ private fun ProfileCard(state: SettingsUiState, onEdit: () -> Unit, onChangePhot
                             .offset(4.dp, 4.dp)
                             .size(30.dp)
                             .background(cs.surfaceContainerHigh, androidx.compose.foundation.shape.CircleShape)
-                            .border(3.dp, cs.surfaceContainerLow, androidx.compose.foundation.shape.CircleShape),
+                            .border(3.dp, cs.surfaceContainer, androidx.compose.foundation.shape.CircleShape),
                     ) {
                         Icon(Icons.Rounded.CameraAlt, "Change photo", Modifier.size(14.dp), tint = cs.onSurface)
                     }
@@ -263,7 +263,7 @@ fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     val cs = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(28.dp),
-        color = cs.surfaceContainerLow,
+        color = cs.surfaceContainer,
         border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant),
     ) {
         Column(Modifier.padding(vertical = 6.dp), content = content)
@@ -482,7 +482,6 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
     LaunchedEffect(settings.backupFolderUri) { vm.refreshBackupInfo() }
 
     val gso = remember {
@@ -733,28 +732,155 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
         }
 
         item {
+            PulseCard(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Rounded.Info, null, tint = MaterialTheme.colorScheme.secondary)
+                    Spacer(Modifier.width(10.dp))
+                    Text("Local backups stay in the folder you choose. Encrypted backups are on by default.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+
+        status?.let { msg ->
+            item {
+                PulseCard(color = if (msg.startsWith("Google sign-in failed")) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text(msg, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        IconButton(onClick = {
+                            val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("Pulse error", msg))
+                            status = "$msg\n(Copied)"
+                        }, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy", modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+        }
+
+    }
+}
+
+@Composable
+fun SettingsDriveScreen(vm: PulseViewModel, onBack: () -> Unit) {
+    val settings by vm.settingsState.collectAsState()
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    LaunchedEffect(settings.backupFolderUri) { vm.refreshBackupInfo() }
+
+    val gso = remember {
+        com.google.android.gms.auth.api.signin.GoogleSignInOptions.Builder(com.google.android.gms.auth.api.signin.GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestEmail()
+            .requestScopes(com.google.android.gms.common.api.Scope("https://www.googleapis.com/auth/drive.file"))
+            .build()
+    }
+    val googleClient = remember { com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(ctx, gso) }
+
+    val recoverLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { /* user returned from consent */
+        val acct = com.google.android.gms.auth.api.signin.GoogleSignIn.getLastSignedInAccount(ctx)
+        if (acct != null) {
+            busy = true
+            status = "Finishing Google Drive connection…"
+            scope.launch(Dispatchers.IO) {
+                val result = runCatching {
+                    com.google.android.gms.auth.GoogleAuthUtil.getToken(
+                        ctx, acct.account!!, "oauth2:https://www.googleapis.com/auth/drive.file"
+                    )
+                }
+                withContext(Dispatchers.Main) {
+                    busy = false
+                    result.onSuccess { token ->
+                        vm.setDriveEmail(acct.email ?: "")
+                        vm.setDriveAccessToken(token)
+                        status = "Google Drive connected${acct.email?.let { " as $it" } ?: ""}."
+                    }.onFailure { e -> status = "Google sign-in failed: ${e.message ?: "could not get access"}" }
+                }
+            }
+        }
+    }
+
+    fun fetchTokenAndSave(acct: com.google.android.gms.auth.api.signin.GoogleSignInAccount) {
+        busy = true
+        status = "Connecting Google Drive…"
+        scope.launch(Dispatchers.IO) {
+            val result = runCatching {
+                com.google.android.gms.auth.GoogleAuthUtil.getToken(
+                    ctx, acct.account!!, "oauth2:https://www.googleapis.com/auth/drive.file"
+                )
+            }
+            withContext(Dispatchers.Main) {
+                busy = false
+                result.onSuccess { token ->
+                    vm.setDriveEmail(acct.email ?: "")
+                    vm.setDriveAccessToken(token)
+                    status = "Google Drive connected${acct.email?.let { " as $it" } ?: ""}."
+                }.onFailure { e ->
+                    val recover = e as? com.google.android.gms.auth.UserRecoverableAuthException
+                    if (recover != null) {
+                        status = "Permission needed for Google Drive…"
+                        runCatching { recoverLauncher.launch(recover.intent!!) }.onFailure {
+                            status = "Google sign-in failed: allow Drive permission and try again."
+                        }
+                    } else {
+                        status = "Google sign-in failed: ${e.message ?: "could not get access"}"
+                    }
+                }
+            }
+        }
+    }
+
+    fun googleSignInErrorMessage(e: Throwable): String {
+        val api = e as? com.google.android.gms.common.api.ApiException
+        val code = api?.statusCode
+        val codeName = when (code) {
+            10 -> "DEVELOPER_ERROR (10): This app build is not registered for Google OAuth (developer must add an Android OAuth client for package com.pulse.emr + this build's SHA-1 in Google Cloud Console once). Users do NOT need to do this. No-setup alternative: use 'Choose folder' backup and select Google Drive in the folder picker (no sign-in needed)."
+            12501 -> "SIGN_IN_CANCELLED (12501): You cancelled sign-in."
+            12500 -> "SIGN_IN_FAILED (12500): Google Play services sign-in failed. Update Google Play services and try again."
+            7 -> "NETWORK_ERROR (7): Network problem. Check internet and try again."
+            4 -> "SIGN_IN_REQUIRED (4): Sign-in required."
+            else -> if (code != null) "Error ${code}: ${e.message ?: "unknown"}" else (e.message ?: "unknown error")
+        }
+        return "Google sign-in failed: $codeName"
+    }
+
+    val signInLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val task = com.google.android.gms.auth.api.signin.GoogleSignIn.getSignedInAccountFromIntent(res.data)
+        runCatching { task.getResult(com.google.android.gms.common.api.ApiException::class.java) }
+            .onSuccess { acct -> if (acct != null) fetchTokenAndSave(acct) else status = "Google sign-in cancelled." }
+            .onFailure { e -> status = googleSignInErrorMessage(e) }
+    }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        if (uri != null) {
+            val name = uri.lastPathSegment?.substringAfterLast(':') ?: "Selected folder"
+            vm.setBackupFolder(uri, name)
+            status = "Sync folder selected."
+        }
+    }
+
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { ScreenHeader("Google Drive / folder sync", "Two-way encrypted sync", onBack = onBack) }
+
+        item {
             PulseCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.CloudSync, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Google Drive folder sync (no sign-in)", fontWeight = FontWeight.SemiBold)
-                        Text("Two-way encrypted sync using a folder you pick. No Google Cloud setup, no password.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Folder sync (no sign-in)", fontWeight = FontWeight.SemiBold)
+                        Text("Works with Google Drive folder, local storage, or any folder. No Google Cloud setup.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text("Recommended: tap “Choose folder” above and select Google Drive in the folder picker. Then use Sync now.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
-                    }
+                if (settings.backupFolderUri.isNotBlank()) {
+                    Text("Folder: ${settings.backupFolderName.ifBlank { "Selected folder" }}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(8.dp))
                 }
-                Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
-                        onClick = { folderPicker.launch(null) },
-                        enabled = !busy,
-                        modifier = Modifier.weight(1f)
-                    ) { Text(if (settings.backupFolderUri.isBlank()) "Choose Drive folder" else "Change folder") }
+                    OutlinedButton(onClick = { folderPicker.launch(null) }, enabled = !busy, modifier = Modifier.weight(1f)) {
+                        Text(if (settings.backupFolderUri.isBlank()) "Choose Drive folder" else "Change folder")
+                    }
                     Button(
                         onClick = {
                             busy = true
@@ -770,11 +896,7 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    "Works with Google Drive, local storage, or any folder. Sync merges the latest backup from the folder into this device, then saves a fresh encrypted backup back to the folder.",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Text("Tip: pick Google Drive in the system folder picker for cloud sync. Sync merges the latest backup from the folder, then saves a fresh encrypted backup back.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -784,7 +906,7 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
                     Icon(Icons.Rounded.AccountCircle, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Google account sign-in (optional / advanced)", fontWeight = FontWeight.SemiBold)
+                        Text("Google account sign-in (optional)", fontWeight = FontWeight.SemiBold)
                         Text("Direct Drive API sync. Only works if this app build is registered for Google OAuth (developer setup).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -797,7 +919,7 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(settings.driveEmail.ifBlank { "Google account connected" }, fontWeight = FontWeight.Medium)
-                                Text("Connected via Google (OAuth) • two-way encrypted sync", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Connected via Google (OAuth)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -847,21 +969,7 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    "Optional. Requires developer OAuth setup. If it fails with error 10, use the folder sync above instead (no setup).",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        item {
-            PulseCard(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Icon(Icons.Rounded.Info, null, tint = MaterialTheme.colorScheme.secondary)
-                    Spacer(Modifier.width(10.dp))
-                    Text("Local backups stay in the folder you choose. Google Drive sync uses your signed-in Google account (OAuth) and only runs when you tap Sync/Upload/Download. Encrypted backups are on by default.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
-                }
+                Text("Optional. If sign-in fails with error 10, use folder sync above (no setup).", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -881,84 +989,15 @@ fun SettingsBackupScreen(vm: PulseViewModel, onBack: () -> Unit) {
                 }
             }
         }
-
-        item {
-            PulseCard(color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)) {
-                Text("Delete all data", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
-                Spacer(Modifier.height(6.dp))
-                Text("Deletes all patients, visits, prescriptions, medicines, symptoms, scores and app data from this device. Backups in your folder/Google Drive are NOT deleted.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(10.dp))
-                Button(
-                    onClick = { showDeleteConfirm = true },
-                    enabled = !busy,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Rounded.DeleteForever, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Delete all data")
-                }
-            }
-        }
-    }
-
-    if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { if (!busy) showDeleteConfirm = false },
-            icon = { Icon(Icons.Rounded.Warning, null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text("Delete all app data?") },
-            text = {
-                Text("This will permanently delete all patients, visits, prescriptions and local app data from this device.\n\nBackups (local folder / Google Drive) will NOT be deleted.\n\nYou can create a backup first.")
-            },
-            confirmButton = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            busy = true
-                            status = "Creating backup before delete…"
-                            vm.backupNow { r ->
-                                if (r.ok) {
-                                    status = "Backup created. Now deleting data…"
-                                    vm.deleteAllData { d ->
-                                        busy = false
-                                        showDeleteConfirm = false
-                                        status = d.message
-                                    }
-                                } else {
-                                    busy = false
-                                    status = "Backup failed: ${r.message}. Data was NOT deleted."
-                                }
-                            }
-                        },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Backup first, then delete") }
-                    Button(
-                        onClick = {
-                            busy = true
-                            status = "Deleting all data…"
-                            vm.deleteAllData { d ->
-                                busy = false
-                                showDeleteConfirm = false
-                                status = d.message
-                            }
-                        },
-                        enabled = !busy,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Delete now") }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }, enabled = !busy) { Text("Cancel") }
-            }
-        )
     }
 }
-
 @Composable
 fun SettingsPrivacyScreen(vm: PulseViewModel, onBack: () -> Unit) {
     val settings by vm.settingsState.collectAsState()
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { ScreenHeader("Privacy & security", "Lock and data safety", onBack = onBack) }
         item {
@@ -996,6 +1035,58 @@ fun SettingsPrivacyScreen(vm: PulseViewModel, onBack: () -> Unit) {
                 }
             }
         }
+        item {
+            PulseCard(color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)) {
+                Text("Delete all data", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+                Spacer(Modifier.height(6.dp))
+                Text("Deletes all patients, visits, prescriptions, medicines, symptoms, scores and app data from this device. Backups in your folder/Google Drive are NOT deleted.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = { showDeleteConfirm = true },
+                    enabled = !busy,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(Icons.Rounded.DeleteForever, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Delete all data")
+                }
+            }
+        }
+        status?.let { msg ->
+            item {
+                PulseCard(color = if (msg.startsWith("Backup failed")) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)) {
+                    Text(msg, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) showDeleteConfirm = false },
+            icon = { Icon(Icons.Rounded.DeleteForever, null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text("Delete all data?") },
+            text = {
+                Text("This will permanently delete all patients, visits, prescriptions, medicines, symptoms, scores and app data from this device.\n\nYour backup files in the selected folder / Google Drive will NOT be deleted. Make a backup first if you may need this data.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        busy = true
+                        status = "Creating safety backup before deleting…"
+                        vm.deleteAllData { r ->
+                            busy = false
+                            showDeleteConfirm = false
+                            status = r.message
+                        }
+                    },
+                    enabled = !busy,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text(if (busy) "Deleting…" else "Backup & delete") }
+            },
+            dismissButton = { TextButton(onClick = { showDeleteConfirm = false }, enabled = !busy) { Text("Cancel") } }
+        )
     }
 }
 
@@ -1646,7 +1737,7 @@ fun SettingsCustomScoresScreen(vm: PulseViewModel, onBack: () -> Unit) {
                 OutlinedButton(onClick = { showSample = !showSample }) { Text(if (showSample) "Hide example structure" else "Show example structure") }
                 if (showSample) {
                     Spacer(Modifier.height(8.dp))
-                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                         Text(SAMPLE_SCORE_JSON, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(10.dp))
                     }
                 }

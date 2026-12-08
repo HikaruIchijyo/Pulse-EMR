@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.17
+- Separated Google Drive/folder sync into its own settings screen; Backup & restore now shows only backup/restore settings.
+- Moved Delete all data to Privacy & security (with backup-before-delete safety).
+- Fixed dark/AMOLED card colors to match the app's card styling (better contrast, no weird/dark cards).
+
 ## v0.1.16
 
 - Settings screen redesigned (profile card, grouped sections, appearance-first, Drive/folder sync status).

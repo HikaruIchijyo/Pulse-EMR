@@ -10,6 +10,7 @@ sealed class Dest(val route: String) {
     data object SettingsProfile : Dest("settings/profile")
     data object SettingsLetterhead : Dest("settings/letterhead")
     data object SettingsBackup : Dest("settings/backup")
+    data object SettingsDrive : Dest("settings/drive")
     data object SettingsPrivacy : Dest("settings/privacy")
     data object SettingsScores : Dest("settings/scores")
     data object SettingsCustomScores : Dest("settings/custom-scores")

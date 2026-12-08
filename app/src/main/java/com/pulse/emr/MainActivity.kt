@@ -235,6 +235,7 @@ fun PulseNav(vm: PulseViewModel, filledNav: Boolean = true, startDestination: De
             composable(Dest.SettingsProfile.route) { SettingsProfileScreen(vm, onBack = { nav.popBackStack() }) }
             composable(Dest.SettingsLetterhead.route) { SettingsLetterheadScreen(vm, onBack = { nav.popBackStack() }) }
             composable(Dest.SettingsBackup.route) { SettingsBackupScreen(vm, onBack = { nav.popBackStack() }) }
+            composable(Dest.SettingsDrive.route) { SettingsDriveScreen(vm, onBack = { nav.popBackStack() }) }
             composable(Dest.SettingsPrivacy.route) { SettingsPrivacyScreen(vm, onBack = { nav.popBackStack() }) }
             composable(Dest.SettingsScores.route) { SettingsScoresScreen(vm, onBack = { nav.popBackStack() }, onAddCustom = { nav.navigate(Dest.SettingsCustomScores.route) }) }
             composable(Dest.SettingsCustomScores.route) { SettingsCustomScoresScreen(vm, onBack = { nav.popBackStack() }) }
