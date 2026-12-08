@@ -3,7 +3,9 @@ package com.pulse.emr.ui.screens
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -86,7 +88,10 @@ fun AddPatientSheet(existing: Patient? = null, onDismiss: () -> Unit, onSave: (P
     val valid = name.isNotBlank() && age.isNotBlank() && gender.isNotBlank() && phone.isNotBlank()
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             Text(if (existing == null) "Create patient profile" else "Edit patient", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text("Required: name, age, gender, contact number.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Field("Patient name *", name, { name = it })

@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1] - 2026-12-08
+
+### Small-screen fix
+
+- Made add-patient and picker bottom sheets scrollable so the primary action
+  (Save & continue / Done / Use typed value) stays reachable on small screens and
+  with large font scale.
+
 ## [1.0] - 2026-12-08
 
 ### Initial stable release
