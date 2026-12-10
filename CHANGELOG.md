@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.0-beta.1] - 2026-12-10
+
+### Optional Stream UI
+- Added an optional Stream UI style (Osler/Stream-inspired) alongside the default Classic Pulse UI.
+- New Appearance setting: Interface style (Classic / Stream).
+- Stream style includes softer glow backdrop, rounded/pill dock styling, and Figtree/Bricolage typography (OFL-licensed, notices included).
+- No change to Classic UI by default; dark/AMOLED card/surface behavior preserved.
+
 ## [1.0.1] - 2026-12-08
 
 ### Small-screen fix

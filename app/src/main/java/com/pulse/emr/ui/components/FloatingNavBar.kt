@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,7 +33,7 @@ fun FloatingNavBar(current: Dest, onSelect: (Dest) -> Unit, onNewVisit: () -> Un
         Surface(
             modifier.navigationBarsPadding().padding(bottom = 12.dp).height(64.dp),
             shape = CircleShape, color = x.dockColor,
-            border = androidx.compose.foundation.BorderStroke(1.dp, x.dockBorder), shadowElevation = x.dockElevation
+            border = BorderStroke(1.dp, x.dockBorder), shadowElevation = x.dockElevation
         ) {
             Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                 StreamNavItem(Icons.Rounded.Home, "Home", current == Dest.Home) { onSelect(Dest.Home) }
@@ -49,7 +50,7 @@ fun FloatingNavBar(current: Dest, onSelect: (Dest) -> Unit, onNewVisit: () -> Un
     Surface(
         modifier.navigationBarsPadding().padding(horizontal = 14.dp, vertical = 12.dp).fillMaxWidth().height(74.dp),
         shape = RoundedCornerShape(28.dp), color = x.dockColor,
-        border = androidx.compose.foundation.BorderStroke(1.dp, x.dockBorder), shadowElevation = x.dockElevation
+        border = BorderStroke(1.dp, x.dockBorder), shadowElevation = x.dockElevation
     ) {
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             NavItem(Icons.Rounded.Home, "Home", current == Dest.Home, { onSelect(Dest.Home) }, Modifier.weight(1f), filledStyle)
