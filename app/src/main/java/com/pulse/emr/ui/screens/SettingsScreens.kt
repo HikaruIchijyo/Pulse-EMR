@@ -43,6 +43,7 @@ import com.pulse.emr.data.DiagnosisTemplate
 import com.pulse.emr.data.MedicineTemplate
 import com.pulse.emr.data.SymptomTemplate
 import com.pulse.emr.data.ThemeMode
+import com.pulse.emr.data.UiStyle
 import com.pulse.emr.ui.Dest
 import com.pulse.emr.ui.PulseViewModel
 import com.pulse.emr.ui.components.*
@@ -373,6 +374,19 @@ fun SettingsAppearanceScreen(vm: PulseViewModel, onBack: () -> Unit) {
                             RadioButton(selected = settings.accent == a, onClick = { vm.setAccent(a) })
                             Text(a.name, modifier = Modifier.padding(start = 4.dp))
                         }
+                    }
+                }
+            }
+        }
+        item {
+            PulseCard {
+                Text("Interface style", fontWeight = FontWeight.Medium)
+                Text("Classic is the original Pulse look. Stream uses the Osler/Stream-style UI (hero glow, pill dock, Figtree/Bricolage typography).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    UiStyle.values().forEach { s ->
+                        val label = when (s) { UiStyle.Classic -> "Classic"; UiStyle.Stream -> "Stream" }
+                        FilterChip(selected = settings.uiStyle == s, onClick = { vm.setUiStyle(s) }, label = { Text(label) })
                     }
                 }
             }

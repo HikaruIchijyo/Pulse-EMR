@@ -55,10 +55,11 @@ fun PulseCard(
     color: Color = MaterialTheme.colorScheme.surfaceContainer,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val stream = com.pulse.emr.ui.theme.LocalPulse.current.stream
+    val shape = if (stream) RoundedCornerShape(24.dp) else RoundedCornerShape(20.dp)
     val m = if (onClick != null) modifier.fillMaxWidth().clickable(onClick = onClick) else modifier.fillMaxWidth()
     Surface(modifier = m, shape = shape, color = color, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.padding(14.dp), content = content)
+        Column(Modifier.padding(if (stream) 16.dp else 14.dp), content = content)
     }
 }
 

@@ -86,6 +86,7 @@ class PulseViewModel(
     fun setLetterhead(l: Letterhead) = viewModelScope.launch { settings.setLetterhead(l) }
     fun saveProfile(p: DoctorProfile) = viewModelScope.launch { settings.saveProfile(p) }
     fun setFilledNav(enabled: Boolean) = viewModelScope.launch { settings.setFilledNav(enabled) }
+    fun setUiStyle(style: UiStyle) = viewModelScope.launch { settings.setUiStyle(style) }
 
     // ---- Backup ----
 

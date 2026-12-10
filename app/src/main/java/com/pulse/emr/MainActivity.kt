@@ -37,6 +37,7 @@ import com.pulse.emr.ui.components.ListRow
 import com.pulse.emr.ui.components.initials
 import com.pulse.emr.ui.screens.*
 import com.pulse.emr.ui.theme.PulseTheme
+import com.pulse.emr.ui.theme.pulseGround
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -86,8 +87,8 @@ class MainActivity : FragmentActivity() {
                     promptUnlock()
                 }
             }
-            PulseTheme(settings.themeMode, settings.accent) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            PulseTheme(settings.themeMode, settings.accent, settings.uiStyle) {
+                Surface(Modifier.fillMaxSize().pulseGround(), color = androidx.compose.ui.graphics.Color.Transparent) {
                     if (!settingsLoaded) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)

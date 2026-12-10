@@ -12,6 +12,7 @@ val Context.dataStore by preferencesDataStore("pulse_settings")
 enum class ThemeMode { System, Light, Dark, Amoled }
 enum class Accent { Teal, Seafoam, Indigo, Rose, Graphite }
 enum class Letterhead { PHC, Minimal, ModernCard, Classic, Compact }
+enum class UiStyle { Classic, Stream }
 
 enum class BackupFrequency(val days: Long, val label: String) {
     Daily(1, "Daily"),
@@ -66,7 +67,8 @@ data class AppSettings(
     val backupDefaultAction: BackupAction = BackupAction.Merge,
     val onboardingDone: Boolean = false,
     val driveAccessToken: String = "",
-    val driveEmail: String = ""
+    val driveEmail: String = "",
+    val uiStyle: UiStyle = UiStyle.Classic
 )
 
 class SettingsStore(private val context: Context) {
@@ -108,6 +110,7 @@ class SettingsStore(private val context: Context) {
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val DRIVE_TOKEN = stringPreferencesKey("drive_token")
         val DRIVE_EMAIL = stringPreferencesKey("drive_email")
+        val UI_STYLE = stringPreferencesKey("ui_style")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -152,7 +155,8 @@ class SettingsStore(private val context: Context) {
                 .getOrDefault(BackupAction.Merge),
             onboardingDone = p[K.ONBOARDING_DONE] ?: false,
             driveAccessToken = p[K.DRIVE_TOKEN] ?: "",
-            driveEmail = p[K.DRIVE_EMAIL] ?: ""
+            driveEmail = p[K.DRIVE_EMAIL] ?: "",
+            uiStyle = runCatching { UiStyle.valueOf(p[K.UI_STYLE] ?: "Classic") }.getOrDefault(UiStyle.Classic)
         )
     }
 
@@ -183,6 +187,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setOnboardingDone(enabled: Boolean) { context.dataStore.edit { it[K.ONBOARDING_DONE] = enabled } }
     suspend fun setDriveAccessToken(token: String) { context.dataStore.edit { it[K.DRIVE_TOKEN] = token } }
     suspend fun setDriveEmail(email: String) { context.dataStore.edit { it[K.DRIVE_EMAIL] = email } }
+    suspend fun setUiStyle(style: UiStyle) { context.dataStore.edit { it[K.UI_STYLE] = style.name } }
 
     suspend fun setScoreEnabled(key: String, enabled: Boolean) {
         context.dataStore.edit { p ->
