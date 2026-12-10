@@ -51,19 +51,21 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 /** Soft radial glows (accent top-left, violet right, cyan bottom) like Osler Stream. */
-fun Modifier.glowBackdrop(primary: Color, strength: Float): Modifier = drawBehind {
+fun Modifier.streamGlow(primary: Color, base: Color, strength: Float): Modifier = drawBehind {
+    drawRect(base)
     val w = size.width; val h = size.height
-    drawRect(Brush.radialGradient(listOf(primary.copy(alpha = .30f * strength), Color.Transparent), Offset(w * .12f, h * .06f), w * .95f))
-    drawRect(Brush.radialGradient(listOf(Color(0xFF7B5CFF).copy(alpha = .26f * strength), Color.Transparent), Offset(w * .98f, h * .34f), w * .95f))
-    drawRect(Brush.radialGradient(listOf(Color(0xFF00A6C8).copy(alpha = .20f * strength), Color.Transparent), Offset(w * .28f, h), w * 1.05f))
+    drawRect(Brush.radialGradient(listOf(primary.copy(alpha = .42f * strength), primary.copy(alpha = .10f * strength), Color.Transparent), Offset(w * .10f, h * .06f), w * 1.05f))
+    drawRect(Brush.radialGradient(listOf(Color(0xFF8B5CF6).copy(alpha = .30f * strength), Color.Transparent), Offset(w * .95f, h * .30f), w * .95f))
+    drawRect(Brush.radialGradient(listOf(Color(0xFF06B6D4).copy(alpha = .22f * strength), Color.Transparent), Offset(w * .25f, h * .95f), w * 1.10f))
+    drawRect(Brush.radialGradient(listOf(primary.copy(alpha = .10f * strength), Color.Transparent), Offset(w * .75f, h * .72f), w * .80f))
 }
 
 @Composable
 fun Modifier.pulseGround(): Modifier {
     val cs = MaterialTheme.colorScheme
     val x = LocalPulse.current
-    val flat = this.background(cs.background)
-    return if (x.stream) flat.glowBackdrop(cs.primary, if (x.isDark) 1f else .55f) else flat
+    return if (x.stream) this.streamGlow(cs.primary, cs.background, if (x.isDark) 1f else .72f)
+    else this.background(cs.background)
 }
 
 private fun classicLight(accent: Accent) = lightColorScheme(
@@ -142,8 +144,8 @@ private fun streamLight(accent: Accent): ColorScheme {
         secondary = c(0xFF5E6358), onSecondary = Color.White,
         background = c(0xFFF5F1E8), onBackground = c(0xFF14150F), surface = c(0xFFF5F1E8), onSurface = c(0xFF14150F),
         surfaceVariant = c(0xFFECE7DA), onSurfaceVariant = c(0xFF6B6D62), outline = c(0xFF8D8F82), outlineVariant = c(0xFFDDD7C6),
-        surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White, surfaceContainer = c(0xFFF0EBDD),
-        surfaceContainerHigh = Color.White, surfaceContainerHighest = c(0xFFE8E2D3), error = c(0xFFC0392B),
+        surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White.copy(alpha = 0.88f), surfaceContainer = c(0xFFF7F3EA).copy(alpha = 0.90f),
+        surfaceContainerHigh = Color.White.copy(alpha = 0.92f), surfaceContainerHighest = c(0xFFE8E2D3), error = c(0xFFC0392B),
     )
 }
 private fun streamDark(accent: Accent, amoled: Boolean): ColorScheme {
@@ -153,12 +155,12 @@ private fun streamDark(accent: Accent, amoled: Boolean): ColorScheme {
         secondary = c(0xFFB8BBA9), onSecondary = c(0xFF1E2014),
         background = c(0xFF0B0C0F), onBackground = c(0xFFF5F1E8), surface = c(0xFF0B0C0F), onSurface = c(0xFFF5F1E8),
         surfaceVariant = c(0xFF1C1F26), onSurfaceVariant = c(0xFFA3A597), outline = c(0xFF6E7068), outlineVariant = c(0xFF262930),
-        surfaceContainerLowest = c(0xFF08090B), surfaceContainerLow = c(0xFF14161B), surfaceContainer = c(0xFF1A1D23),
-        surfaceContainerHigh = c(0xFF1C1F26), surfaceContainerHighest = c(0xFF252830), error = c(0xFFFF8A73),
+        surfaceContainerLowest = c(0xFF08090B), surfaceContainerLow = c(0xFF14161B).copy(alpha = 0.92f), surfaceContainer = c(0xFF1A1D23).copy(alpha = 0.88f),
+        surfaceContainerHigh = c(0xFF1C1F26).copy(alpha = 0.94f), surfaceContainerHighest = c(0xFF252830), error = c(0xFFFF8A73),
     )
     return if (!amoled) base else base.copy(
         background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black,
-        surfaceContainerLow = c(0xFF0B0C0F), surfaceContainer = c(0xFF111317), surfaceContainerHigh = c(0xFF15171B),
+        surfaceContainerLow = c(0xFF0B0C0F).copy(alpha = 0.92f), surfaceContainer = c(0xFF111317).copy(alpha = 0.88f), surfaceContainerHigh = c(0xFF15171B).copy(alpha = 0.94f),
         surfaceContainerHighest = c(0xFF1E2126), surfaceVariant = c(0xFF1E2126), outlineVariant = c(0xFF22252A),
     )
 }
@@ -179,18 +181,18 @@ fun PulseTheme(mode: ThemeMode, accent: Accent, uiStyle: UiStyle = UiStyle.Class
         else -> classicLight(accent)
     }
     val dockColor = when {
-        !dark && stream -> Color.White
+        !dark && stream -> Color.White.copy(alpha = 0.82f)
         !dark -> scheme.surfaceContainer.copy(alpha = 0.97f)
-        amoled && stream -> c(0xFF0B0C0F)
+        amoled && stream -> c(0xFF0B0C0F).copy(alpha = 0.84f)
         amoled -> scheme.surfaceContainer.copy(alpha = 0.97f)
-        stream -> c(0xFF101216)
+        stream -> c(0xFF101216).copy(alpha = 0.82f)
         else -> scheme.surfaceContainer.copy(alpha = 0.97f)
     }
     val dockBorder = when {
-        !dark && stream -> c(0xFFDDD7C6)
+        !dark && stream -> Color.White.copy(alpha = 0.75f)
         !dark -> scheme.outlineVariant
-        amoled && stream -> c(0xFF22252A)
-        stream -> c(0xFF262930)
+        amoled && stream -> Color.White.copy(alpha = 0.10f)
+        stream -> Color.White.copy(alpha = 0.10f)
         else -> scheme.outlineVariant
     }
     val extras = PulseExtras(

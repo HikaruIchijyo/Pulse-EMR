@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0-beta.2] - 2026-12-10
+
+### Stream UI glow fix
+- Fixed Stream glow backdrop being hidden (removed solid background overlay on settings and made root background render the glow).
+- Made Stream glow stronger and Stream cards/dock slightly translucent so the glow is visible.
+- Stream remains optional (Appearance > Interface style); Classic unchanged.
+
 ## [1.1.0-beta.1] - 2026-12-10
 
 ### Optional Stream UI

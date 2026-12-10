@@ -97,7 +97,6 @@ fun SettingsHomeScreen(vm: PulseViewModel, onOpen: (Dest) -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
             .statusBarsPadding()
             .padding(horizontal = 16.dp, vertical = 12.dp),
