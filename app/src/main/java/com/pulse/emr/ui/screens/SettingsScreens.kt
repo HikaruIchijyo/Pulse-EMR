@@ -1451,6 +1451,14 @@ fun SettingsOnboardingScreen(vm: PulseViewModel, onDone: () -> Unit) {
 
 @Composable
 private fun PickerField(label: String, value: String, placeholder: String, onClick: () -> Unit) {
+    val x = com.pulse.emr.ui.theme.LocalPulse.current
+    val cs = MaterialTheme.colorScheme
+    val container = when {
+        x.stream && x.glass -> Color.Transparent
+        x.stream -> if (x.isDark) Color(0xFF15171B) else cs.surfaceContainerHigh
+        else -> cs.surface
+    }
+    val border = if (x.stream) cs.outline.copy(alpha = 0.45f) else cs.outline
     Box(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         OutlinedTextField(
             value = value,
@@ -1463,12 +1471,12 @@ private fun PickerField(label: String, value: String, placeholder: String, onCli
             trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, null) },
             shape = RoundedCornerShape(20.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                disabledBorderColor = MaterialTheme.colorScheme.outline,
-                disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                disabledPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                disabledContainerColor = MaterialTheme.colorScheme.surface
+                disabledTextColor = cs.onSurface,
+                disabledBorderColor = border,
+                disabledLabelColor = cs.onSurfaceVariant,
+                disabledPlaceholderColor = cs.onSurfaceVariant,
+                disabledTrailingIconColor = cs.onSurfaceVariant,
+                disabledContainerColor = container
             )
         )
         // Overlay to capture taps reliably over disabled field
@@ -1489,7 +1497,13 @@ private fun OptionPickerSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var custom by remember { mutableStateOf(if (current.isNotBlank() && current !in options) current else "") }
     val cs = MaterialTheme.colorScheme
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = cs.surfaceContainerHigh.copy(alpha = 0.96f), contentColor = cs.onSurface, tonalElevation = 0.dp, scrimColor = cs.scrim.copy(alpha = 0.32f)) {
+    val x = com.pulse.emr.ui.theme.LocalPulse.current
+    val sheetColor = when {
+        x.stream && x.glass -> if (x.isDark) Color(0xFF1A1C20).copy(alpha = 0.94f) else cs.surface.copy(alpha = 0.94f)
+        x.stream -> if (x.isDark) Color(0xFF15171B) else cs.surfaceContainerHigh
+        else -> cs.surfaceContainerHigh.copy(alpha = 0.96f)
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = sheetColor, contentColor = cs.onSurface, tonalElevation = 0.dp, scrimColor = cs.scrim.copy(alpha = 0.32f)) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1541,7 +1555,13 @@ private fun MultiOptionPickerSheet(
     var custom by remember { mutableStateOf("") }
     val allOptions = remember(options, selected) { (options + selected.filter { it !in options }).distinct() }
     val cs = MaterialTheme.colorScheme
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = cs.surfaceContainerHigh.copy(alpha = 0.96f), contentColor = cs.onSurface, tonalElevation = 0.dp, scrimColor = cs.scrim.copy(alpha = 0.32f)) {
+    val x = com.pulse.emr.ui.theme.LocalPulse.current
+    val sheetColor = when {
+        x.stream && x.glass -> if (x.isDark) Color(0xFF1A1C20).copy(alpha = 0.94f) else cs.surface.copy(alpha = 0.94f)
+        x.stream -> if (x.isDark) Color(0xFF15171B) else cs.surfaceContainerHigh
+        else -> cs.surfaceContainerHigh.copy(alpha = 0.96f)
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = sheetColor, contentColor = cs.onSurface, tonalElevation = 0.dp, scrimColor = cs.scrim.copy(alpha = 0.32f)) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp)
