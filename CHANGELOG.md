@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.1.0-beta.7]
+- Settings: added “Glass cards” toggle (Modern style) to switch between translucent glass cards and solid dark cards.
+- Fixed settings category groups and profile card to use real glass tint in Modern mode and respect the glass toggle.
+- Fixed profile/settings card content color on glass surfaces for readable text in both themes.
+
 ## [1.1.0-beta.6]
 - Real glass surfaces: light translucent fill with gradient edge highlight (`Modifier.glass`) on cards, tiles, chips, round buttons, dock and Home; translucent field containers; status bar fade so content no longer collides with the clock.
 

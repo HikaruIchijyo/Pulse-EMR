@@ -68,7 +68,8 @@ data class AppSettings(
     val onboardingDone: Boolean = false,
     val driveAccessToken: String = "",
     val driveEmail: String = "",
-    val uiStyle: UiStyle = UiStyle.Stream
+    val uiStyle: UiStyle = UiStyle.Stream,
+    val glassCards: Boolean = true
 )
 
 class SettingsStore(private val context: Context) {
@@ -111,6 +112,7 @@ class SettingsStore(private val context: Context) {
         val DRIVE_TOKEN = stringPreferencesKey("drive_token")
         val DRIVE_EMAIL = stringPreferencesKey("drive_email")
         val UI_STYLE = stringPreferencesKey("ui_style")
+        val GLASS_CARDS = booleanPreferencesKey("glass_cards")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -156,7 +158,8 @@ class SettingsStore(private val context: Context) {
             onboardingDone = p[K.ONBOARDING_DONE] ?: false,
             driveAccessToken = p[K.DRIVE_TOKEN] ?: "",
             driveEmail = p[K.DRIVE_EMAIL] ?: "",
-            uiStyle = runCatching { UiStyle.valueOf(p[K.UI_STYLE] ?: "Stream") }.getOrDefault(UiStyle.Stream)
+            uiStyle = runCatching { UiStyle.valueOf(p[K.UI_STYLE] ?: "Stream") }.getOrDefault(UiStyle.Stream),
+            glassCards = p[K.GLASS_CARDS] ?: true
         )
     }
 
@@ -188,6 +191,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setDriveAccessToken(token: String) { context.dataStore.edit { it[K.DRIVE_TOKEN] = token } }
     suspend fun setDriveEmail(email: String) { context.dataStore.edit { it[K.DRIVE_EMAIL] = email } }
     suspend fun setUiStyle(style: UiStyle) { context.dataStore.edit { it[K.UI_STYLE] = style.name } }
+    suspend fun setGlassCards(enabled: Boolean) { context.dataStore.edit { it[K.GLASS_CARDS] = enabled } }
 
     suspend fun setScoreEnabled(key: String, enabled: Boolean) {
         context.dataStore.edit { p ->

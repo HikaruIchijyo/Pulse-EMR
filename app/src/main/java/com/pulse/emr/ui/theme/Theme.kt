@@ -31,7 +31,7 @@ private fun c(v: Long) = Color(v)
 @Immutable
 data class PulseExtras(
     val stream: Boolean = false,
-    val glass: Boolean = false,
+    val glass: Boolean = true,
     val dockColor: Color = Color.White,
     val dockBorder: Color = Color(0x1A000000),
     val dockElevation: Dp = 14.dp,
@@ -181,7 +181,7 @@ private fun streamDark(accent: Accent, amoled: Boolean): ColorScheme {
 }
 
 @Composable
-fun PulseTheme(mode: ThemeMode, accent: Accent, uiStyle: UiStyle = UiStyle.Classic, content: @Composable () -> Unit) {
+fun PulseTheme(mode: ThemeMode, accent: Accent, uiStyle: UiStyle = UiStyle.Classic, glassCards: Boolean = true, content: @Composable () -> Unit) {
     val dark = when (mode) {
         ThemeMode.System -> isSystemInDarkTheme()
         ThemeMode.Light -> false
@@ -212,6 +212,7 @@ fun PulseTheme(mode: ThemeMode, accent: Accent, uiStyle: UiStyle = UiStyle.Class
     }
     val extras = PulseExtras(
         stream = stream,
+        glass = glassCards,
         dockColor = dockColor,
         dockBorder = dockBorder,
         dockElevation = if (dark && !amoled) 10.dp else 14.dp,
@@ -242,10 +243,17 @@ fun PulseTheme(mode: ThemeMode, accent: Accent, uiStyle: UiStyle = UiStyle.Class
 /**
  * Glass surface: a light-tinted translucent fill (it lifts the glow behind it instead of darkening it)
  * plus a gradient edge highlight. Use this for every card, chip, tile and round button in Modern.
+ * When glass is disabled (settings toggle), falls back to a solid themed surface.
  */
 @Composable
 fun Modifier.glass(shape: androidx.compose.ui.graphics.Shape, strength: Float = 1f): Modifier {
-    val dark = LocalPulse.current.isDark
+    val x = LocalPulse.current
+    val dark = x.isDark
+    val cs = MaterialTheme.colorScheme
+    if (!x.glass) {
+        val solid = if (dark) Color(0xFF15171B) else cs.surfaceContainerHigh
+        return this.clip(shape).background(solid, shape).border(1.dp, cs.outlineVariant, shape)
+    }
     val w = Color.White
     val fill = if (dark) Brush.verticalGradient(listOf(w.copy(alpha = .13f * strength), w.copy(alpha = .05f * strength)))
     else Brush.verticalGradient(listOf(w.copy(alpha = .80f), w.copy(alpha = .52f)))

@@ -87,6 +87,7 @@ class PulseViewModel(
     fun saveProfile(p: DoctorProfile) = viewModelScope.launch { settings.saveProfile(p) }
     fun setFilledNav(enabled: Boolean) = viewModelScope.launch { settings.setFilledNav(enabled) }
     fun setUiStyle(style: UiStyle) = viewModelScope.launch { settings.setUiStyle(style) }
+    fun setGlassCards(enabled: Boolean) = viewModelScope.launch { settings.setGlassCards(enabled) }
 
     // ---- Backup ----
 

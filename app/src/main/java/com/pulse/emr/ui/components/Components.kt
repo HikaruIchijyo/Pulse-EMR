@@ -66,16 +66,23 @@ fun PulseCard(
     color: Color = Color.Unspecified,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val stream = LocalPulse.current.stream
+    val x = LocalPulse.current
+    val stream = x.stream
     val cs = MaterialTheme.colorScheme
-    if (stream && color == Color.Unspecified) {
-        val shape = RoundedCornerShape(26.dp)
+    val shape = if (stream) RoundedCornerShape(26.dp) else RoundedCornerShape(20.dp)
+    if (stream && x.glass && color == Color.Unspecified) {
         val base = modifier.fillMaxWidth().glass(shape)
-        Column((if (onClick != null) base.clickable(onClick = onClick) else base).padding(16.dp), content = content)
+        CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides cs.onSurface) {
+            Column((if (onClick != null) base.clickable(onClick = onClick) else base).padding(16.dp), content = content)
+        }
     } else {
-        val shape = if (stream) RoundedCornerShape(26.dp) else RoundedCornerShape(20.dp)
         val m = if (onClick != null) modifier.fillMaxWidth().clickable(onClick = onClick) else modifier.fillMaxWidth()
-        Surface(modifier = m, shape = shape, color = if (color == Color.Unspecified) pulseGlassColor() else color, contentColor = cs.onSurface, border = BorderStroke(1.dp, cs.outlineVariant)) {
+        val solid = when {
+            color != Color.Unspecified -> color
+            stream && !x.glass -> if (x.isDark) Color(0xFF15171B) else cs.surfaceContainerHigh
+            else -> pulseGlassColor()
+        }
+        Surface(modifier = m, shape = shape, color = solid, contentColor = cs.onSurface, border = BorderStroke(1.dp, cs.outlineVariant)) {
             Column(Modifier.padding(if (stream) 16.dp else 14.dp), content = content)
         }
     }

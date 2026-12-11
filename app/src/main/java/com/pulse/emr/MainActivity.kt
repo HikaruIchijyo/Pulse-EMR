@@ -87,7 +87,7 @@ class MainActivity : FragmentActivity() {
                     promptUnlock()
                 }
             }
-            PulseTheme(settings.themeMode, settings.accent, settings.uiStyle) {
+            PulseTheme(settings.themeMode, settings.accent, settings.uiStyle, settings.glassCards) {
                 Surface(Modifier.fillMaxSize().pulseGround(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
                     if (!settingsLoaded) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

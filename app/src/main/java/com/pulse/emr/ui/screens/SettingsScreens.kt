@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import com.pulse.emr.ui.theme.LocalPulse
+import com.pulse.emr.ui.theme.glass
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -183,12 +185,9 @@ fun SettingsHomeScreen(vm: PulseViewModel, onOpen: (Dest) -> Unit) {
 @Composable
 private fun ProfileCard(state: SettingsUiState, onEdit: () -> Unit, onChangePhoto: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = cs.surfaceContainerHigh.copy(alpha = 0.92f),
-        contentColor = cs.onSurface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant),
-    ) {
+    val x = LocalPulse.current
+    val shape = RoundedCornerShape(28.dp)
+    val body: @Composable ColumnScope.() -> Unit = {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Box(Modifier.size(76.dp)) {
@@ -240,6 +239,19 @@ private fun ProfileCard(state: SettingsUiState, onEdit: () -> Unit, onChangePhot
             }
         }
     }
+    if (x.stream && x.glass) {
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides cs.onSurface) {
+            Column(Modifier.fillMaxWidth().glass(shape), content = body)
+        }
+    } else {
+        val solid = when {
+            x.stream && !x.glass -> if (x.isDark) Color(0xFF15171B) else cs.surfaceContainerHigh
+            else -> cs.surfaceContainerHigh.copy(alpha = 0.92f)
+        }
+        Surface(shape = shape, color = solid, contentColor = cs.onSurface, border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant)) {
+            Column(content = body)
+        }
+    }
 }
 
 private fun initialsOf(name: String): String =
@@ -263,13 +275,28 @@ fun SectionLabel(text: String) {
 @Composable
 fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     val cs = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = cs.surfaceContainerHigh.copy(alpha = 0.92f),
-        contentColor = cs.onSurface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant),
-    ) {
-        Column(Modifier.padding(vertical = 6.dp), content = content)
+    val x = LocalPulse.current
+    val shape = RoundedCornerShape(28.dp)
+    if (x.stream && x.glass) {
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides cs.onSurface) {
+            Column(
+                Modifier.fillMaxWidth().glass(shape).padding(vertical = 6.dp),
+                content = content
+            )
+        }
+    } else {
+        val solid = when {
+            x.stream && !x.glass -> if (x.isDark) Color(0xFF15171B) else cs.surfaceContainerHigh
+            else -> cs.surfaceContainerHigh.copy(alpha = 0.92f)
+        }
+        Surface(
+            shape = shape,
+            color = solid,
+            contentColor = cs.onSurface,
+            border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant),
+        ) {
+            Column(Modifier.padding(vertical = 6.dp), content = content)
+        }
     }
 }
 
@@ -389,6 +416,18 @@ fun SettingsAppearanceScreen(vm: PulseViewModel, onBack: () -> Unit) {
                     UiStyle.values().forEach { s ->
                         val label = when (s) { UiStyle.Classic -> "Classic"; UiStyle.Stream -> "Modern" }
                         FilterChip(selected = settings.uiStyle == s, onClick = { vm.setUiStyle(s) }, label = { Text(label) })
+                    }
+                }
+                if (settings.uiStyle == UiStyle.Stream) {
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Spacer(Modifier.height(4.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Glass cards", fontWeight = FontWeight.Medium)
+                            Text("Use translucent glass-tinted cards. Turn off for solid dark cards.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = settings.glassCards, onCheckedChange = { vm.setGlassCards(it) })
                     }
                 }
             }
