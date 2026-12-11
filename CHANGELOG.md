@@ -7,7 +7,7 @@
 - Real glass surfaces (translucent tint + edge highlight) for cards, tiles, chips, dock, and home.
 - Glass navigation bar in Modern style (matches Osler-style glass treatment).
 - Modern is now a single fixed dark glass theme; Light/System/Dark/AMOLED options appear only in Classic.
-- “Glass cards” toggle in Appearance (Modern) to switch translucent glass vs solid dark cards.
+- Modern always uses glass cards (the glass toggle was removed; Classic is unaffected).
 
 ### Fixed
 - Settings category groups and profile card now use glass tint and readable theme-aware text.

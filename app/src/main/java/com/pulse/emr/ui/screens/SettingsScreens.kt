@@ -420,18 +420,6 @@ fun SettingsAppearanceScreen(vm: PulseViewModel, onBack: () -> Unit) {
                         FilterChip(selected = settings.uiStyle == s, onClick = { vm.setUiStyle(s) }, label = { Text(label) })
                     }
                 }
-                if (settings.uiStyle == UiStyle.Stream) {
-                    Spacer(Modifier.height(12.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Spacer(Modifier.height(4.dp))
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Glass cards", fontWeight = FontWeight.Medium)
-                            Text("Use translucent glass-tinted cards. Turn off for solid dark cards.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(checked = settings.glassCards, onCheckedChange = { vm.setGlassCards(it) })
-                    }
-                }
             }
         }
         if (settings.uiStyle == UiStyle.Classic) {

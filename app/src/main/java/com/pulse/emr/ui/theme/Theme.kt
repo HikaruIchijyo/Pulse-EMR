@@ -214,7 +214,7 @@ fun PulseTheme(mode: ThemeMode, accent: Accent, uiStyle: UiStyle = UiStyle.Class
     }
     val extras = PulseExtras(
         stream = stream,
-        glass = glassCards,
+        glass = if (stream) true else glassCards,
         dockColor = dockColor,
         dockBorder = dockBorder,
         dockElevation = if (dark && !amoled) 10.dp else 14.dp,
