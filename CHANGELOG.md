@@ -1,9 +1,18 @@
 # Changelog
 
-## [1.1.0-beta.7]
-- Settings: added “Glass cards” toggle (Modern style) to switch between translucent glass cards and solid dark cards.
-- Fixed settings category groups and profile card to use real glass tint in Modern mode and respect the glass toggle.
-- Fixed profile/settings card content color on glass surfaces for readable text in both themes.
+## [1.1.0] - 2026-06-10
+
+### Added
+- Modern (Osler/Stream-inspired) UI as default, with Classic still available in Appearance.
+- Real glass surfaces (translucent tint + edge highlight) for cards, tiles, chips, dock, and home.
+- “Glass cards” toggle in Appearance (Modern) to switch translucent glass vs solid dark cards.
+
+### Fixed
+- Settings category groups and profile card now use glass tint and readable theme-aware text.
+- Patient list/detail/history text readability and bottom-sheet tint/scrim issues.
+- Home Backup quick action now opens Backup & restore settings.
+- Status-bar spacing so content no longer collides with the clock.
+
 
 ## [1.1.0-beta.6]
 - Real glass surfaces: light translucent fill with gradient edge highlight (`Modifier.glass`) on cards, tiles, chips, round buttons, dock and Home; translucent field containers; status bar fade so content no longer collides with the clock.
