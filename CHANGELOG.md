@@ -6,6 +6,7 @@
 - Modern (Osler/Stream-inspired) UI as default, with Classic still available in Appearance.
 - Real glass surfaces (translucent tint + edge highlight) for cards, tiles, chips, dock, and home.
 - Glass navigation bar in Modern style (matches Osler-style glass treatment).
+- Modern is now a single fixed dark glass theme; Light/System/Dark/AMOLED options appear only in Classic.
 - “Glass cards” toggle in Appearance (Modern) to switch translucent glass vs solid dark cards.
 
 ### Fixed

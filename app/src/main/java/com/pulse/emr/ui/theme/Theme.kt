@@ -182,12 +182,14 @@ private fun streamDark(accent: Accent, amoled: Boolean): ColorScheme {
 
 @Composable
 fun PulseTheme(mode: ThemeMode, accent: Accent, uiStyle: UiStyle = UiStyle.Classic, glassCards: Boolean = true, content: @Composable () -> Unit) {
-    val dark = when (mode) {
+    // Modern is a single fixed look (dark glass); the theme mode only applies to Classic.
+    val effectiveMode = if (uiStyle == UiStyle.Stream) ThemeMode.Dark else mode
+    val dark = when (effectiveMode) {
         ThemeMode.System -> isSystemInDarkTheme()
         ThemeMode.Light -> false
         ThemeMode.Dark, ThemeMode.Amoled -> true
     }
-    val amoled = mode == ThemeMode.Amoled
+    val amoled = effectiveMode == ThemeMode.Amoled
     val stream = uiStyle == UiStyle.Stream
     val scheme = when {
         stream && dark -> streamDark(accent, amoled)

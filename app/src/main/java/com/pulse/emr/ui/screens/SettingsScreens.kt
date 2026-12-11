@@ -382,13 +382,15 @@ fun SettingsAppearanceScreen(vm: PulseViewModel, onBack: () -> Unit) {
     val settings by vm.settingsState.collectAsState()
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { ScreenHeader("Appearance", "Theme & colors", onBack = onBack) }
-        item {
-            PulseCard {
-                Text("Theme", fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(ThemeMode.System, ThemeMode.Light, ThemeMode.Dark, ThemeMode.Amoled).forEach { m ->
-                        FilterChip(selected = settings.themeMode == m, onClick = { vm.setTheme(m) }, label = { Text(m.name) })
+        if (settings.uiStyle == UiStyle.Classic) {
+            item {
+                PulseCard {
+                    Text("Theme", fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(ThemeMode.System, ThemeMode.Light, ThemeMode.Dark, ThemeMode.Amoled).forEach { m ->
+                            FilterChip(selected = settings.themeMode == m, onClick = { vm.setTheme(m) }, label = { Text(m.name) })
+                        }
                     }
                 }
             }
@@ -410,7 +412,7 @@ fun SettingsAppearanceScreen(vm: PulseViewModel, onBack: () -> Unit) {
         item {
             PulseCard {
                 Text("Interface style", fontWeight = FontWeight.Medium)
-                Text("Classic is the original Pulse look. Modern uses the hero, glass chips, round tiles and pill dock (see DESIGN.md).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Classic is the original Pulse look and supports Light/System/Dark/AMOLED themes. Modern is a single fixed dark glass look.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     UiStyle.values().forEach { s ->
@@ -432,14 +434,16 @@ fun SettingsAppearanceScreen(vm: PulseViewModel, onBack: () -> Unit) {
                 }
             }
         }
-        item {
-            PulseCard {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Filled selected tab", fontWeight = FontWeight.Medium)
-                        Text("Show accent-filled rounded-square highlight with icon and name for the selected bottom tab.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (settings.uiStyle == UiStyle.Classic) {
+            item {
+                PulseCard {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Filled selected tab", fontWeight = FontWeight.Medium)
+                            Text("Show accent-filled rounded-square highlight with icon and name for the selected bottom tab.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = settings.filledNav, onCheckedChange = { vm.setFilledNav(it) })
                     }
-                    Switch(checked = settings.filledNav, onCheckedChange = { vm.setFilledNav(it) })
                 }
             }
         }
