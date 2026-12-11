@@ -51,10 +51,17 @@ fun statusColor(status: String, c: ColorScheme): Color? = when (status) {
 }
 
 @Composable
+fun pulseGlassColor(): Color {
+    val cs = MaterialTheme.colorScheme
+    val stream = com.pulse.emr.ui.theme.LocalPulse.current.stream
+    return if (stream) cs.surfaceContainerHigh.copy(alpha = 0.72f) else cs.surfaceContainerHigh.copy(alpha = 0.96f)
+}
+
+@Composable
 fun PulseCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    color: Color = MaterialTheme.colorScheme.surfaceContainer,
+    color: Color = pulseGlassColor(),
     content: @Composable ColumnScope.() -> Unit
 ) {
     val stream = com.pulse.emr.ui.theme.LocalPulse.current.stream
@@ -94,7 +101,7 @@ fun RxRow(item: com.pulse.emr.data.RxItem, onEdit: () -> Unit, onDelete: () -> U
 fun SectionHeader(title: String, action: String? = null, onAction: () -> Unit = {}) {
     val modern = com.pulse.emr.ui.theme.LocalPulse.current.stream
     Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = if (modern) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(title, style = if (modern) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
         if (action != null) Text(action, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onAction).padding(start = 8.dp))
     }
 }
@@ -116,7 +123,7 @@ fun ScreenHeader(title: String, subtitle: String? = null, onBack: (() -> Unit)? 
         if (onBack != null) { IconBox(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack); Spacer(Modifier.width(12.dp)) }
         Column(Modifier.weight(1f)) {
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(title, style = if (com.pulse.emr.ui.theme.LocalPulse.current.stream) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = if (com.pulse.emr.ui.theme.LocalPulse.current.stream) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
         }
         Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
     }
@@ -128,7 +135,7 @@ fun ListRow(initials: String, title: String, subtitle: String, onClick: () -> Un
         Avatar(initials)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
             Text(subtitle, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         trailing?.invoke()
@@ -160,7 +167,7 @@ fun EmptyState(icon: ImageVector, title: String, body: String) {
     Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp))
         Spacer(Modifier.height(12.dp))
-        Text(title, fontWeight = FontWeight.SemiBold)
+        Text(title, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.height(4.dp))
         Text(body, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
     }

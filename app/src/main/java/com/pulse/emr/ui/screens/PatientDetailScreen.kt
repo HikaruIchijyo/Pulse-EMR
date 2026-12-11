@@ -38,7 +38,7 @@ fun PatientDetailScreen(vm: PulseViewModel, patientId: Long, onBack: () -> Unit,
                     Avatar(initials(p.name), size = 54.dp)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(p.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(p.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                         Text(listOfNotNull(p.age.ifBlank { null }, p.gender.ifBlank { null }).joinToString(" · ").ifBlank { "No age/gender" }, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (p.phone.isNotBlank()) Text(p.phone, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                     }
@@ -76,7 +76,8 @@ fun PatientDetailScreen(vm: PulseViewModel, patientId: Long, onBack: () -> Unit,
                             Text(
                                 if (visitSummary.isBlank()) "Visit ${v.visitNumber}" else "Visit ${v.visitNumber} · $visitSummary",
                                 fontWeight = FontWeight.Medium,
-                                maxLines = 2
+                                maxLines = 2,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(df.format(Date(v.visitDate)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -100,6 +101,6 @@ private fun InfoLine(label: String, value: String) {
     if (value.isBlank()) return
     Row(Modifier.padding(vertical = 3.dp)) {
         Text("$label: ", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, fontSize = 13.sp)
+        Text(value, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
     }
 }

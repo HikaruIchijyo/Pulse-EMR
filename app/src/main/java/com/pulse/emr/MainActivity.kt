@@ -195,7 +195,7 @@ fun PulseNav(vm: PulseViewModel, filledNav: Boolean = true, startDestination: De
                     onPatients = { nav.navigate(Dest.Patients.route) { launchSingleTop = true } },
                     onOpenPatient = { pid -> nav.navigate(Dest.PatientDetail.of(pid.toLong())) },
                     onCall = { },
-                    onBackup = { }
+                    onBackup = { nav.navigate(Dest.SettingsBackup.route) { launchSingleTop = true } }
                 )
             }
             composable(Dest.Patients.route) {

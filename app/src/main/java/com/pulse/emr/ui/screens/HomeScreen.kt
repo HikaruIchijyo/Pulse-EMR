@@ -116,7 +116,7 @@ private fun Hero(s: HomeUiState, onNewVisit: () -> Unit, onNewPatient: () -> Uni
             }
         }
         Column(Modifier.align(Alignment.BottomStart).padding(horizontal = H, vertical = 20.dp)) {
-            Text(title, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, lineHeight = 38.sp)
+            Text(title, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, lineHeight = 38.sp, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips.forEach { Chip(it) } }
             Spacer(Modifier.height(16.dp))
@@ -138,20 +138,22 @@ private fun Hero(s: HomeUiState, onNewVisit: () -> Unit, onNewPatient: () -> Uni
 @Composable
 private fun Glass(modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
-    Box(modifier.clip(CircleShape).background(c.onSurface.copy(alpha = .10f)).border(1.dp, c.outlineVariant, CircleShape), Alignment.Center, content = content)
+    val stream = com.pulse.emr.ui.theme.LocalPulse.current.stream
+    Box(modifier.clip(CircleShape).background(if (stream) c.surfaceContainerHigh.copy(alpha = 0.55f) else c.surfaceContainerHigh.copy(alpha = 0.88f)).border(1.dp, c.outlineVariant, CircleShape), Alignment.Center, content = content)
 }
 
 @Composable
 private fun Chip(text: String) {
     val c = MaterialTheme.colorScheme
+    val stream = com.pulse.emr.ui.theme.LocalPulse.current.stream
     Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-        modifier = Modifier.clip(CircleShape).background(c.onSurface.copy(alpha = .10f)).border(1.dp, c.outlineVariant, CircleShape).padding(horizontal = 12.dp, vertical = 5.dp))
+        modifier = Modifier.clip(CircleShape).background(if (stream) c.surfaceContainerHigh.copy(alpha = 0.55f) else c.surfaceContainerHigh.copy(alpha = 0.88f)).border(1.dp, c.outlineVariant, CircleShape).padding(horizontal = 12.dp, vertical = 5.dp))
 }
 
 @Composable
 private fun Section(title: String, action: String? = null, onAction: () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(start = H, end = H, top = 26.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
         if (action != null) Text("$action ›", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable(onClick = onAction))
     }
 }
@@ -160,10 +162,10 @@ private fun Section(title: String, action: String? = null, onAction: () -> Unit 
 private fun Tile(letter: String, name: String, sub: String, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Column(Modifier.width(130.dp).clickable(onClick = onClick)) {
-        Box(Modifier.size(130.dp).clip(RoundedCornerShape(26.dp)).background(c.surfaceContainer).border(1.dp, c.outlineVariant, RoundedCornerShape(26.dp)), Alignment.Center) {
+        Box(Modifier.size(130.dp).clip(RoundedCornerShape(26.dp)).background(c.surfaceContainerHigh.copy(alpha = 0.85f)).border(1.dp, c.outlineVariant, RoundedCornerShape(26.dp)), Alignment.Center) {
             Text(letter, fontFamily = Display, fontWeight = FontWeight.ExtraBold, fontSize = 44.sp, color = c.primary)
         }
-        Text(name, Modifier.padding(top = 8.dp), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
+        Text(name, Modifier.padding(top = 8.dp), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
         Text(sub, color = c.onSurfaceVariant, fontSize = 12.sp, maxLines = 1)
     }
 }
@@ -173,24 +175,24 @@ private fun Tool(icon: ImageVector, label: String, tint: Color, onClick: () -> U
     val c = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(24.dp)
     Row(
-        Modifier.width(176.dp).clip(shape).background(Brush.horizontalGradient(listOf(tint.copy(alpha = .28f), c.surfaceContainer)))
+        Modifier.width(176.dp).clip(shape).background(Brush.horizontalGradient(listOf(tint.copy(alpha = .22f), c.surfaceContainerHigh.copy(alpha = 0.88f))))
             .border(1.dp, c.outlineVariant, shape).clickable(onClick = onClick).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(44.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(tint, tint.copy(alpha = .6f)))), Alignment.Center) {
             Icon(icon, null, tint = Color.White)
         }
-        Text(label, Modifier.padding(start = 12.dp), fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(label, Modifier.padding(start = 12.dp), fontWeight = FontWeight.SemiBold, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
 @Composable
 private fun CalmCard(icon: ImageVector, title: String, body: String) {
     val c = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth(), RoundedCornerShape(26.dp), c.surfaceContainer, border = BorderStroke(1.dp, c.outlineVariant)) {
+    Surface(Modifier.fillMaxWidth(), RoundedCornerShape(26.dp), c.surfaceContainerHigh.copy(alpha = 0.90f), border = BorderStroke(1.dp, c.outlineVariant)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = c.primary, modifier = Modifier.size(32.dp))
-            Column(Modifier.padding(start = 14.dp)) { Text(title, fontWeight = FontWeight.SemiBold); Text(body, color = c.onSurfaceVariant, fontSize = 13.sp) }
+            Column(Modifier.padding(start = 14.dp)) { Text(title, fontWeight = FontWeight.SemiBold, color = c.onSurface); Text(body, color = c.onSurfaceVariant, fontSize = 13.sp) }
         }
     }
 }

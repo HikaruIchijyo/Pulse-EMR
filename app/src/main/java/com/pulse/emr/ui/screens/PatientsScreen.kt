@@ -88,7 +88,7 @@ fun AddPatientSheet(existing: Patient? = null, onDismiss: () -> Unit, onSave: (P
     val valid = name.isNotBlank() && age.isNotBlank() && gender.isNotBlank() && phone.isNotBlank()
 
     val cs = MaterialTheme.colorScheme
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = cs.surfaceContainer, contentColor = cs.onSurface) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = cs.surfaceContainerHigh.copy(alpha = 0.96f), contentColor = cs.onSurface, tonalElevation = 0.dp, scrimColor = cs.scrim.copy(alpha = 0.32f)) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp)

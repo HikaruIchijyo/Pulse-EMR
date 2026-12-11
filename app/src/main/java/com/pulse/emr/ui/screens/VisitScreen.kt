@@ -407,7 +407,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
     if (showAddExam) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val cs = MaterialTheme.colorScheme
-    ModalBottomSheet(onDismissRequest = { showAddExam = false }, sheetState = sheetState, containerColor = cs.surfaceContainer, contentColor = cs.onSurface) {
+    ModalBottomSheet(onDismissRequest = { showAddExam = false }, sheetState = sheetState, containerColor = cs.surfaceContainerHigh.copy(alpha = 0.96f), contentColor = cs.onSurface, tonalElevation = 0.dp, scrimColor = cs.scrim.copy(alpha = 0.32f)) {
             LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
                 item { Text("Add examination systems", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface) }
                 item { Spacer(Modifier.height(8.dp)) }
@@ -450,7 +450,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
     if (showPatientPicker) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val cs = MaterialTheme.colorScheme
-    ModalBottomSheet(onDismissRequest = { showPatientPicker = false }, sheetState = sheetState, containerColor = cs.surfaceContainer, contentColor = cs.onSurface) {
+    ModalBottomSheet(onDismissRequest = { showPatientPicker = false }, sheetState = sheetState, containerColor = cs.surfaceContainerHigh.copy(alpha = 0.96f), contentColor = cs.onSurface, tonalElevation = 0.dp, scrimColor = cs.scrim.copy(alpha = 0.32f)) {
             LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
                 item { Text("Select patient", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface) }
                 item { Spacer(Modifier.height(8.dp)) }
@@ -587,7 +587,7 @@ fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultFo
             "Tab","Cap","Syp" -> { if (route in listOf("IV","IM","SC","topical","inhale","nebulized")) route = "oral" }
         }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = cs.surfaceContainer, contentColor = cs.onSurface) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = cs.surfaceContainerHigh.copy(alpha = 0.96f), contentColor = cs.onSurface, tonalElevation = 0.dp, scrimColor = cs.scrim.copy(alpha = 0.32f)) {
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { Text(if (existing == null) "Add medicine" else "Edit medicine", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface) }
             item { Text("One card for all medicines. Choose type and only relevant fields apply.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -770,7 +770,7 @@ private fun InvestigationPickerSheet(onDismiss: () -> Unit, onAdd: (List<String>
     val visible = if (q.isBlank()) source else INVESTIGATION_GROUPS.flatMap { it.second }.distinct()
         .filter { it.lowercase(Locale.getDefault()).contains(q) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = cs.surfaceContainer, contentColor = cs.onSurface) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = cs.surfaceContainerHigh.copy(alpha = 0.96f), contentColor = cs.onSurface, tonalElevation = 0.dp, scrimColor = cs.scrim.copy(alpha = 0.32f)) {
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { Text("Pick investigations", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface) }
             item { Text("Tick any number of tests, then tap Add selected.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -843,8 +843,10 @@ private fun ScorePickerDialog(defs: List<ScoreDef>, customScores: List<com.pulse
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = cs.surfaceContainer,
-        contentColor = cs.onSurface
+        containerColor = cs.surfaceContainerHigh.copy(alpha = 0.96f),
+        contentColor = cs.onSurface,
+        tonalElevation = 0.dp,
+        scrimColor = cs.scrim.copy(alpha = 0.32f)
     ) {
         val def = selected
         if (def == null) {

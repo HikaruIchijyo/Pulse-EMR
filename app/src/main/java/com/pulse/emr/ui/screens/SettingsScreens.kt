@@ -185,7 +185,7 @@ private fun ProfileCard(state: SettingsUiState, onEdit: () -> Unit, onChangePhot
     val cs = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(28.dp),
-        color = cs.surfaceContainer,
+        color = cs.surfaceContainerHigh.copy(alpha = 0.92f),
         contentColor = cs.onSurface,
         border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant),
     ) {
@@ -220,6 +220,7 @@ private fun ProfileCard(state: SettingsUiState, onEdit: () -> Unit, onChangePhot
                         state.doctorName,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
+                        color = cs.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -264,7 +265,7 @@ fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     val cs = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(28.dp),
-        color = cs.surfaceContainer,
+        color = cs.surfaceContainerHigh.copy(alpha = 0.92f),
         contentColor = cs.onSurface,
         border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant),
     ) {
@@ -1449,7 +1450,7 @@ private fun OptionPickerSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var custom by remember { mutableStateOf(if (current.isNotBlank() && current !in options) current else "") }
     val cs = MaterialTheme.colorScheme
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = cs.surfaceContainer, contentColor = cs.onSurface) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = cs.surfaceContainerHigh.copy(alpha = 0.96f), contentColor = cs.onSurface, tonalElevation = 0.dp, scrimColor = cs.scrim.copy(alpha = 0.32f)) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1501,7 +1502,7 @@ private fun MultiOptionPickerSheet(
     var custom by remember { mutableStateOf("") }
     val allOptions = remember(options, selected) { (options + selected.filter { it !in options }).distinct() }
     val cs = MaterialTheme.colorScheme
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = cs.surfaceContainer, contentColor = cs.onSurface) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = cs.surfaceContainerHigh.copy(alpha = 0.96f), contentColor = cs.onSurface, tonalElevation = 0.dp, scrimColor = cs.scrim.copy(alpha = 0.32f)) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp)
