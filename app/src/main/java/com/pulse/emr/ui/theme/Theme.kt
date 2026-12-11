@@ -1,5 +1,14 @@
 package com.pulse.emr.ui.theme
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateTopPadding
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -51,20 +60,23 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 /** Modern style ground: soft accent glow top-left, violet/cyan glows. */
-fun Modifier.streamGlow(primary: Color, base: Color, strength: Float): Modifier = drawBehind {
+fun Modifier.streamGlow(primary: Color, base: Color, strength: Float, topPx: Float = 0f): Modifier = drawWithContent {
     drawRect(base)
     val w = size.width; val h = size.height
     drawRect(Brush.radialGradient(listOf(primary.copy(alpha = .42f * strength), primary.copy(alpha = .10f * strength), Color.Transparent), Offset(w * .10f, h * .06f), w * 1.05f))
     drawRect(Brush.radialGradient(listOf(Color(0xFF8B5CF6).copy(alpha = .30f * strength), Color.Transparent), Offset(w * .95f, h * .30f), w * .95f))
     drawRect(Brush.radialGradient(listOf(Color(0xFF06B6D4).copy(alpha = .22f * strength), Color.Transparent), Offset(w * .25f, h * .95f), w * 1.10f))
     drawRect(Brush.radialGradient(listOf(primary.copy(alpha = .10f * strength), Color.Transparent), Offset(w * .75f, h * .72f), w * .80f))
+    drawContent()
+    if (topPx > 0f) drawRect(Brush.verticalGradient(listOf(base.copy(alpha = .92f), Color.Transparent), 0f, topPx + 36f), size = Size(size.width, topPx + 36f))
 }
 
 @Composable
 fun Modifier.pulseGround(): Modifier {
     val cs = MaterialTheme.colorScheme
     val x = LocalPulse.current
-    return if (x.stream) this.streamGlow(cs.primary, cs.background, if (x.isDark) 1f else .72f)
+    val topPx = with(LocalDensity.current) { WindowInsets.statusBars.asPaddingValues().calculateTopPadding().toPx() }
+    return if (x.stream) this.streamGlow(cs.primary, cs.background, if (x.isDark) 1f else .72f, topPx)
     else this.background(cs.background)
 }
 
@@ -229,4 +241,19 @@ fun PulseTheme(mode: ThemeMode, accent: Accent, uiStyle: UiStyle = UiStyle.Class
             content = content
         )
     }
+}
+
+/**
+ * Glass surface: a light-tinted translucent fill (it lifts the glow behind it instead of darkening it)
+ * plus a gradient edge highlight. Use this for every card, chip, tile and round button in Modern.
+ */
+@Composable
+fun Modifier.glass(shape: androidx.compose.ui.graphics.Shape, strength: Float = 1f): Modifier {
+    val dark = LocalPulse.current.isDark
+    val w = Color.White
+    val fill = if (dark) Brush.verticalGradient(listOf(w.copy(alpha = .13f * strength), w.copy(alpha = .05f * strength)))
+    else Brush.verticalGradient(listOf(w.copy(alpha = .80f), w.copy(alpha = .52f)))
+    val edge = if (dark) Brush.linearGradient(listOf(w.copy(alpha = .34f), w.copy(alpha = .06f), w.copy(alpha = .16f)))
+    else Brush.linearGradient(listOf(w, Color(0x14000000), w.copy(alpha = .8f)))
+    return this.clip(shape).background(fill, shape).border(1.dp, edge, shape)
 }

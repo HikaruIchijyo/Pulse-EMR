@@ -297,7 +297,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
                 Spacer(Modifier.height(8.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     EXAM_SYSTEMS.filter { (sys, _) -> sys in shownExam }.forEach { (sys, hint) ->
-                        SmallField(sys, examValues[sys] ?: "", { v -> examValues = examValues + (sys to v) }, Modifier.fillMaxWidth(), hint)
+                        Field(sys, examValues[sys] ?: "", { v -> examValues = examValues + (sys to v) }, placeholder = hint)
                     }
                 }
             }

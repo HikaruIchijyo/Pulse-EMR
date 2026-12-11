@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.1.0-beta.6]
+- Real glass surfaces: light translucent fill with gradient edge highlight (`Modifier.glass`) on cards, tiles, chips, round buttons, dock and Home; translucent field containers; status bar fade so content no longer collides with the clock.
+
 ## [1.1.0-beta.3] - 2026-12-11
 
 ### Modern UI (Osler/Stream-inspired) polish

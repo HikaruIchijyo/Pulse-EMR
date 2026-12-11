@@ -16,7 +16,8 @@ Layout: `data/` (Room entities, DAO, Repository, Settings), `ui/theme/` (Theme, 
 6. Privacy: no network calls, analytics or remote assets. Never log patient data. Backups stay encrypted.
 7. Data changes need a Room migration and a test; never reset the database.
 8. Settings are stored by enum name in DataStore. Do not rename or remove an existing enum value (`UiStyle.Stream` is shown as "Modern" on purpose); add new values instead.
-9. Third-party UI references (for example StreamLah, GPL-3.0) are look-and-feel only. Do not copy their code or assets.
+9. Surfaces use `Modifier.glass(shape)` or `PulseCard`; never `surfaceContainer*.copy(alpha)`.
+10. Third-party UI references (for example StreamLah, GPL-3.0) are look-and-feel only. Do not copy their code or assets.
 
 ## Definition of done
 - Previews or screenshots checked in Light, Dark and AMOLED, Classic and Modern.

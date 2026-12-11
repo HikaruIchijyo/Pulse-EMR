@@ -1,5 +1,7 @@
 package com.pulse.emr.ui.components
 
+import com.pulse.emr.ui.theme.LocalPulse
+import com.pulse.emr.ui.theme.glass
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -35,7 +37,7 @@ fun Avatar(initials: String, size: Dp = 42.dp) {
 fun StatusChip(text: String, color: Color? = null, selected: Boolean = false, onClick: (() -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
     val fg = when { selected -> c.onPrimary; color != null -> color; else -> c.onSurfaceVariant }
-    val bg = when { selected -> c.primary; else -> c.surfaceContainerHigh }
+    val bg = when { selected -> c.primary; else -> if (LocalPulse.current.stream) c.onSurface.copy(alpha = 0.10f) else c.surfaceContainerHigh }
     val border = if (color != null && !selected) BorderStroke(1.dp, color.copy(alpha = 0.6f)) else null
     Surface(onClick = onClick ?: {}, enabled = onClick != null, shape = CircleShape, color = bg, border = border) {
         Text(text, color = fg, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
@@ -61,15 +63,21 @@ fun pulseGlassColor(): Color {
 fun PulseCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    color: Color = pulseGlassColor(),
+    color: Color = Color.Unspecified,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val stream = com.pulse.emr.ui.theme.LocalPulse.current.stream
+    val stream = LocalPulse.current.stream
     val cs = MaterialTheme.colorScheme
-    val shape = if (stream) RoundedCornerShape(26.dp) else RoundedCornerShape(20.dp)
-    val m = if (onClick != null) modifier.fillMaxWidth().clickable(onClick = onClick) else modifier.fillMaxWidth()
-    Surface(modifier = m, shape = shape, color = color, contentColor = cs.onSurface, border = BorderStroke(1.dp, cs.outlineVariant)) {
-        Column(Modifier.padding(if (stream) 16.dp else 14.dp), content = content)
+    if (stream && color == Color.Unspecified) {
+        val shape = RoundedCornerShape(26.dp)
+        val base = modifier.fillMaxWidth().glass(shape)
+        Column((if (onClick != null) base.clickable(onClick = onClick) else base).padding(16.dp), content = content)
+    } else {
+        val shape = if (stream) RoundedCornerShape(26.dp) else RoundedCornerShape(20.dp)
+        val m = if (onClick != null) modifier.fillMaxWidth().clickable(onClick = onClick) else modifier.fillMaxWidth()
+        Surface(modifier = m, shape = shape, color = if (color == Color.Unspecified) pulseGlassColor() else color, contentColor = cs.onSurface, border = BorderStroke(1.dp, cs.outlineVariant)) {
+            Column(Modifier.padding(if (stream) 16.dp else 14.dp), content = content)
+        }
     }
 }
 
@@ -111,8 +119,7 @@ fun IconBox(icon: ImageVector, desc: String, onClick: () -> Unit) {
     val modern = com.pulse.emr.ui.theme.LocalPulse.current.stream
     val shape = if (modern) CircleShape else RoundedCornerShape(14.dp)
     Box(
-        Modifier.size(if (modern) 44.dp else 40.dp).clip(shape).background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape).clickable(onClick = onClick),
+        Modifier.size(if (modern) 44.dp else 40.dp).then(if (modern) Modifier.glass(shape, 1.2f) else Modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainer).border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) { Icon(icon, desc, tint = MaterialTheme.colorScheme.onSurface) }
 }
@@ -148,7 +155,7 @@ fun Field(label: String, value: String, onChange: (String) -> Unit, modifier: Mo
         value = value, onValueChange = onChange, modifier = modifier.fillMaxWidth(),
         label = { Text(label) }, placeholder = { if (placeholder.isNotEmpty()) Text(placeholder) },
         // One line by default; grows with the text instead of scrolling inside a fixed box.
-        minLines = lines, maxLines = if (lines == 1) 8 else lines + 3, shape = RoundedCornerShape(if (com.pulse.emr.ui.theme.LocalPulse.current.stream) 20.dp else 14.dp)
+        colors = fieldColors(), minLines = lines, maxLines = if (lines == 1) 8 else lines + 3, shape = RoundedCornerShape(if (com.pulse.emr.ui.theme.LocalPulse.current.stream) 20.dp else 14.dp)
     )
 }
 
@@ -158,7 +165,7 @@ fun SmallField(label: String, value: String, onChange: (String) -> Unit, modifie
         value = value, onValueChange = onChange, modifier = modifier,
         label = { Text(label, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         placeholder = { if (placeholder.isNotEmpty()) Text(placeholder, maxLines = 1) },
-        singleLine = true, shape = RoundedCornerShape(if (com.pulse.emr.ui.theme.LocalPulse.current.stream) 18.dp else 12.dp)
+        singleLine = true, colors = fieldColors(), shape = RoundedCornerShape(if (com.pulse.emr.ui.theme.LocalPulse.current.stream) 18.dp else 12.dp)
     )
 }
 
@@ -176,3 +183,13 @@ fun EmptyState(icon: ImageVector, title: String, body: String) {
 fun initials(name: String): String = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2).map { it.first().uppercase() }.joinToString("").ifBlank { "P" }
 
 fun norm(value: String, fallback: String = "Normal"): String = value.trim().ifBlank { fallback }
+
+@Composable
+private fun fieldColors(): TextFieldColors {
+    val cs = MaterialTheme.colorScheme
+    return if (LocalPulse.current.stream) OutlinedTextFieldDefaults.colors(
+        unfocusedContainerColor = cs.onSurface.copy(alpha = .05f), focusedContainerColor = cs.onSurface.copy(alpha = .08f),
+        unfocusedBorderColor = cs.onSurface.copy(alpha = .20f)
+    ) else OutlinedTextFieldDefaults.colors()
+}
+

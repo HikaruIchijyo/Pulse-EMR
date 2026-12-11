@@ -13,8 +13,8 @@ android {
         applicationId = "com.pulse.emr"
         minSdk = 26
         targetSdk = 35
-        versionCode = 106
-        versionName = "1.1.0-beta.5"
+        versionCode = 107
+        versionName = "1.1.0-beta.6"
         vectorDrawables { useSupportLibrary = true }
     }
 

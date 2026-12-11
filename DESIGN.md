@@ -51,3 +51,6 @@ Contrast 4.5:1 for text, 48 dp touch targets, never color-only status (always in
 
 ## Don'ts
 No hardcoded hex in screens (except the allowed list), no square corners, no nested cards, no more than one filled primary button per section, no new fonts, no network assets, no emoji as icons (use Material Icons Rounded).
+
+## Glass (Modern)
+Surfaces are glass, not dark grey boxes. Use `Modifier.glass(shape)` (theme package) for cards, tiles, chips, round buttons and fields' containers. It lifts the glow behind it with a light translucent fill and draws a gradient edge highlight. Never build a surface from `surfaceContainer*.copy(alpha = ...)`; that darkens and flattens. `PulseCard` already does this. The dock uses a stronger fill so content scrolling under it stays readable. The status bar area fades the ground over scrolling content so text never collides with the clock.

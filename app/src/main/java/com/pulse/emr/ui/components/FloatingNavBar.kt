@@ -32,8 +32,8 @@ fun FloatingNavBar(current: Dest, onSelect: (Dest) -> Unit, onNewVisit: () -> Un
     if (x.stream) {
         Surface(
             modifier.navigationBarsPadding().padding(bottom = 12.dp).height(64.dp),
-            shape = CircleShape, color = x.dockColor,
-            border = BorderStroke(1.dp, x.dockBorder), shadowElevation = x.dockElevation
+            shape = CircleShape, color = x.dockColor.copy(alpha = if (x.isDark) .80f else .88f),
+            border = BorderStroke(1.dp, androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = if (x.isDark) .34f else .95f), androidx.compose.ui.graphics.Color.White.copy(alpha = .06f)))), shadowElevation = x.dockElevation
         ) {
             Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                 StreamNavItem(Icons.Rounded.Home, "Home", current == Dest.Home) { onSelect(Dest.Home) }
