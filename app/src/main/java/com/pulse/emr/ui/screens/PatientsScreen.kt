@@ -87,12 +87,13 @@ fun AddPatientSheet(existing: Patient? = null, onDismiss: () -> Unit, onSave: (P
 
     val valid = name.isNotBlank() && age.isNotBlank() && gender.isNotBlank() && phone.isNotBlank()
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    val cs = MaterialTheme.colorScheme
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = cs.surfaceContainer, contentColor = cs.onSurface) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(if (existing == null) "Create patient profile" else "Edit patient", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(if (existing == null) "Create patient profile" else "Edit patient", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
             Text("Required: name, age, gender, contact number.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Field("Patient name *", name, { name = it })
             Field("S/o, D/o, W/o", father, { father = it })

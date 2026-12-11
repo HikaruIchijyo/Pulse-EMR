@@ -217,9 +217,10 @@ fun PrescriptionRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", de
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    val cs = MaterialTheme.colorScheme
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = cs.surfaceContainer, contentColor = cs.onSurface) {
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { Text(if (existing == null) "Add medicine" else "Edit medicine", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
+            item { Text(if (existing == null) "Add medicine" else "Edit medicine", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface) }
             item { Text("One form for all types. Pick type/route and fields adjust.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

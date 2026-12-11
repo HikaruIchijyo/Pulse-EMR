@@ -186,6 +186,7 @@ private fun ProfileCard(state: SettingsUiState, onEdit: () -> Unit, onChangePhot
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = cs.surfaceContainer,
+        contentColor = cs.onSurface,
         border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -264,6 +265,7 @@ fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = cs.surfaceContainer,
+        contentColor = cs.onSurface,
         border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant),
     ) {
         Column(Modifier.padding(vertical = 6.dp), content = content)
@@ -1446,12 +1448,13 @@ private fun OptionPickerSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var custom by remember { mutableStateOf(if (current.isNotBlank() && current !in options) current else "") }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    val cs = MaterialTheme.colorScheme
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = cs.surfaceContainer, contentColor = cs.onSurface) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
             Text(subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 options.forEach { opt ->
@@ -1497,12 +1500,13 @@ private fun MultiOptionPickerSheet(
     var selected by remember { mutableStateOf(parse(current).toSet()) }
     var custom by remember { mutableStateOf("") }
     val allOptions = remember(options, selected) { (options + selected.filter { it !in options }).distinct() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    val cs = MaterialTheme.colorScheme
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = cs.surfaceContainer, contentColor = cs.onSurface) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
             Text(subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 allOptions.forEach { opt ->

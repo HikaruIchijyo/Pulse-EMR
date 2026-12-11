@@ -314,7 +314,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
                     Spacer(Modifier.height(8.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         scoreBlocks.forEachIndexed { idx, block ->
-                            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                                 Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.Top) {
                                     Text(block, fontSize = 12.sp, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
                                     IconButton(onClick = {
@@ -406,9 +406,10 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
 
     if (showAddExam) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(onDismissRequest = { showAddExam = false }, sheetState = sheetState) {
+        val cs = MaterialTheme.colorScheme
+    ModalBottomSheet(onDismissRequest = { showAddExam = false }, sheetState = sheetState, containerColor = cs.surfaceContainer, contentColor = cs.onSurface) {
             LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
-                item { Text("Add examination systems", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
+                item { Text("Add examination systems", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface) }
                 item { Spacer(Modifier.height(8.dp)) }
                 items(EXAM_SYSTEMS.map { it.first }) { sys ->
                     val checked = sys in shownExam
@@ -448,9 +449,10 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
 
     if (showPatientPicker) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(onDismissRequest = { showPatientPicker = false }, sheetState = sheetState) {
+        val cs = MaterialTheme.colorScheme
+    ModalBottomSheet(onDismissRequest = { showPatientPicker = false }, sheetState = sheetState, containerColor = cs.surfaceContainer, contentColor = cs.onSurface) {
             LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
-                item { Text("Select patient", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
+                item { Text("Select patient", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface) }
                 item { Spacer(Modifier.height(8.dp)) }
                 items(patients, key = { it.id }) { p ->
                     ListRow(initials(p.name), p.name, p.patientId, onClick = { patient = p; patientIdFk = p.id; showPatientPicker = false })
@@ -560,6 +562,7 @@ private fun RxSectionCard(
 @Composable
 fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultForm: String = "Tab", medicines: List<MedicineTemplate> = emptyList(), onDismiss: () -> Unit, onSave: (RxItem) -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val cs = MaterialTheme.colorScheme
     var form by remember { mutableStateOf(existing?.dosageForm ?: defaultForm) }
     var nameValue by remember { mutableStateOf(TextFieldValue(existing?.name ?: "", TextRange((existing?.name ?: "").length))) }
     val name = nameValue.text
@@ -584,9 +587,9 @@ fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultFo
             "Tab","Cap","Syp" -> { if (route in listOf("IV","IM","SC","topical","inhale","nebulized")) route = "oral" }
         }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = cs.surfaceContainer, contentColor = cs.onSurface) {
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { Text(if (existing == null) "Add medicine" else "Edit medicine", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
+            item { Text(if (existing == null) "Add medicine" else "Edit medicine", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface) }
             item { Text("One card for all medicines. Choose type and only relevant fields apply.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -667,22 +670,25 @@ private data class SuggestionItem(val label: String, val supporting: String = ""
 
 @Composable
 private fun SuggestionMenuCard(title: String, items: List<SuggestionItem>) {
-    ElevatedCard(
+    val cs = MaterialTheme.colorScheme
+    Surface(
         modifier = Modifier.widthIn(min = 180.dp, max = 320.dp),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+        color = cs.surfaceContainerHigh,
+        contentColor = cs.onSurface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant)
     ) {
         val list = items.distinctBy { it.label.lowercase(Locale.getDefault()) }
         Column(Modifier.padding(vertical = 2.dp)) {
-            Text(title, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+            Text(title, fontSize = 11.sp, color = cs.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
             list.forEachIndexed { i, item ->
                 Column(
                     Modifier.fillMaxWidth().clickable { item.onPick() }.padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
-                    Text(item.label, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                    if (item.supporting.isNotBlank()) Text(item.supporting, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Text(item.label, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, color = cs.onSurface)
+                    if (item.supporting.isNotBlank()) Text(item.supporting, fontSize = 11.sp, color = cs.onSurfaceVariant, maxLines = 1)
                 }
-                if (i != list.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                if (i != list.lastIndex) HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f))
             }
         }
     }
@@ -755,6 +761,7 @@ private val INVESTIGATION_GROUPS: List<Pair<String, List<String>>> = listOf(
 @Composable
 private fun InvestigationPickerSheet(onDismiss: () -> Unit, onAdd: (List<String>) -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val cs = MaterialTheme.colorScheme
     var category by remember { mutableStateOf("Labs") }
     var query by remember { mutableStateOf("") }
     val selected = remember { mutableStateListOf<String>() }
@@ -763,9 +770,9 @@ private fun InvestigationPickerSheet(onDismiss: () -> Unit, onAdd: (List<String>
     val visible = if (q.isBlank()) source else INVESTIGATION_GROUPS.flatMap { it.second }.distinct()
         .filter { it.lowercase(Locale.getDefault()).contains(q) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = cs.surfaceContainer, contentColor = cs.onSurface) {
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Text("Pick investigations", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
+            item { Text("Pick investigations", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface) }
             item { Text("Tick any number of tests, then tap Add selected.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             item {
                 OutlinedTextField(
@@ -831,21 +838,27 @@ private fun InvestigationPickerSheet(onDismiss: () -> Unit, onAdd: (List<String>
 @Composable
 private fun ScorePickerDialog(defs: List<ScoreDef>, customScores: List<com.pulse.emr.data.CustomScore>, onDismiss: () -> Unit, onApply: (String) -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val cs = MaterialTheme.colorScheme
     var selected by remember { mutableStateOf<ScoreDef?>(null) }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = cs.surfaceContainer,
+        contentColor = cs.onSurface
+    ) {
         val def = selected
         if (def == null) {
             LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { Text("Add clinical score", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
-                item { Text("Pick a score, tick the criteria present, then tap “Save this score” to add it to this visit.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { Text("Add clinical score", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface) }
+                item { Text("Pick a score, tick the criteria present, then tap \"Save this score\" to add it to this visit.", fontSize = 12.sp, color = cs.onSurfaceVariant) }
                 if (defs.isEmpty()) {
-                    item { Text("No scores are enabled. Turn them on in Settings → Clinical scores.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    item { Text("No scores are enabled. Turn them on in Settings → Clinical scores.", fontSize = 13.sp, color = cs.onSurfaceVariant) }
                 }
                 items(defs, key = { it.key }) { d ->
-                    OutlinedCard(onClick = { selected = d }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                    Surface(onClick = { selected = d }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = cs.surfaceContainerHigh, contentColor = cs.onSurface, border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant)) {
                         Column(Modifier.padding(12.dp)) {
-                            Text(d.title, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            Text(d.subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(d.title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = cs.onSurface)
+                            Text(d.subtitle, fontSize = 11.sp, color = cs.onSurfaceVariant)
                         }
                     }
                 }
@@ -858,14 +871,91 @@ private fun ScorePickerDialog(defs: List<ScoreDef>, customScores: List<com.pulse
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { selected = null }) { Text("← All scores") }
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, contentDescription = "Close") }
+                    IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, contentDescription = "Close", tint = cs.onSurface) }
                 }
-                Text(def.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(def.subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Tick the criteria present, then save the score to this visit.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(def.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
+                Text(def.subtitle, fontSize = 12.sp, color = cs.onSurfaceVariant)
+                Text("Tick the criteria present, then save the score to this visit.", fontSize = 11.sp, color = cs.onSurfaceVariant)
                 Spacer(Modifier.height(6.dp))
                 ScoreRunner(def.key, customScores) { result -> onApply(result.detail) }
                 Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InvestigationPickerSheet(onDismiss: () -> Unit, onAdd: (List<String>) -> Unit) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val cs = MaterialTheme.colorScheme
+    var category by remember { mutableStateOf("Labs") }
+    var query by remember { mutableStateOf("") }
+    val selected = remember { mutableStateListOf<String>() }
+    val q = query.trim().lowercase(Locale.getDefault())
+    val source = INVESTIGATION_GROUPS.firstOrNull { it.first == category }?.second ?: emptyList()
+    val visible = if (q.isBlank()) source else INVESTIGATION_GROUPS.flatMap { it.second }.distinct()
+        .filter { it.lowercase(Locale.getDefault()).contains(q) }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = cs.surfaceContainer, contentColor = cs.onSurface) {
+        LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { Text("Pick investigations", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface) }
+            item { Text("Tick any number of tests, then tap Add selected.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Search tests") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                    trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, null) } },
+                    singleLine = true,
+                    shape = RoundedCornerShape(20.dp)
+                )
+            }
+            if (q.isBlank()) {
+                item {
+                    var catMenu by remember { mutableStateOf(false) }
+                    ExposedDropdownMenuBox(expanded = catMenu, onExpandedChange = { catMenu = !catMenu }) {
+                        OutlinedTextField(
+                            value = category,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Category") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(catMenu) },
+                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            singleLine = true
+                        )
+                        ExposedDropdownMenu(expanded = catMenu, onDismissRequest = { catMenu = false }, shape = RoundedCornerShape(20.dp)) {
+                            INVESTIGATION_GROUPS.forEach { (name, _) ->
+                                DropdownMenuItem(text = { Text(name) }, onClick = { category = name; catMenu = false })
+                            }
+                        }
+                    }
+                }
+            }
+            items(visible) { name ->
+                val checked = name in selected
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = checked,
+                        onCheckedChange = { c -> if (c) selected.add(name) else selected.remove(name) }
+                    )
+                    Text(name, fontSize = 14.sp)
+                }
+            }
+            if (visible.isEmpty()) {
+                item { Text("No test matches \"$query\".", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            item {
+                Spacer(Modifier.height(4.dp))
+                Button(
+                    onClick = { onAdd(selected.toList()) },
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    enabled = selected.isNotEmpty(),
+                    shape = RoundedCornerShape(20.dp)
+                ) { Text(if (selected.isEmpty()) "Add selected" else "Add selected (${selected.size})") }
             }
         }
     }

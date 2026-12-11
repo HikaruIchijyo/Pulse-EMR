@@ -88,7 +88,7 @@ class MainActivity : FragmentActivity() {
                 }
             }
             PulseTheme(settings.themeMode, settings.accent, settings.uiStyle) {
-                Surface(Modifier.fillMaxSize().pulseGround(), color = androidx.compose.ui.graphics.Color.Transparent) {
+                Surface(Modifier.fillMaxSize().pulseGround(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
                     if (!settingsLoaded) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
