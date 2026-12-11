@@ -1,10 +1,9 @@
 package com.pulse.emr.ui.theme
 
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.getTop
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.calculateTopPadding
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
@@ -75,7 +74,7 @@ fun Modifier.streamGlow(primary: Color, base: Color, strength: Float, topPx: Flo
 fun Modifier.pulseGround(): Modifier {
     val cs = MaterialTheme.colorScheme
     val x = LocalPulse.current
-    val topPx = with(LocalDensity.current) { WindowInsets.statusBars.asPaddingValues().calculateTopPadding().toPx() }
+    val topPx = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
     return if (x.stream) this.streamGlow(cs.primary, cs.background, if (x.isDark) 1f else .72f, topPx)
     else this.background(cs.background)
 }
