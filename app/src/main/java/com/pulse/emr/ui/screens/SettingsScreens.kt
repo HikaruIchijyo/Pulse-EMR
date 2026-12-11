@@ -1494,7 +1494,7 @@ private fun OptionPickerSheet(
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     var custom by remember { mutableStateOf(if (current.isNotBlank() && current !in options) current else "") }
     val cs = MaterialTheme.colorScheme
     val x = com.pulse.emr.ui.theme.LocalPulse.current
@@ -1549,7 +1549,7 @@ private fun MultiOptionPickerSheet(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     fun parse(s: String): List<String> = s.split(",").map { it.trim() }.filter { it.isNotBlank() }
     var selected by remember { mutableStateOf(parse(current).toSet()) }
     var custom by remember { mutableStateOf("") }

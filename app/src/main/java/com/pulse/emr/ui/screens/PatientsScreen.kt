@@ -75,7 +75,7 @@ fun PatientsScreen(vm: PulseViewModel, onOpen: (Long) -> Unit, onNewPatient: () 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddPatientSheet(existing: Patient? = null, onDismiss: () -> Unit, onSave: (Patient) -> Unit) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var father by remember { mutableStateOf(existing?.fatherName ?: "") }
     var age by remember { mutableStateOf(existing?.age ?: "") }

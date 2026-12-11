@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -24,26 +25,28 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pulse.emr.ui.Dest
 import com.pulse.emr.ui.theme.LocalPulse
+import com.pulse.emr.ui.theme.glass
 
 @Composable
 fun FloatingNavBar(current: Dest, onSelect: (Dest) -> Unit, onNewVisit: () -> Unit, modifier: Modifier = Modifier, filledStyle: Boolean = true) {
     val x = LocalPulse.current
     val c = MaterialTheme.colorScheme
     if (x.stream) {
-        Surface(
-            modifier.navigationBarsPadding().padding(bottom = 12.dp).height(64.dp),
-            shape = CircleShape, color = x.dockColor.copy(alpha = if (x.isDark) .80f else .88f),
-            border = BorderStroke(1.dp, androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = if (x.isDark) .34f else .95f), androidx.compose.ui.graphics.Color.White.copy(alpha = .06f)))), shadowElevation = x.dockElevation
+        val shape = CircleShape
+        Row(
+            modifier.navigationBarsPadding().padding(bottom = 12.dp).height(64.dp)
+                .shadow(x.dockElevation, shape)
+                .glass(shape)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                StreamNavItem(Icons.Rounded.Home, "Home", current == Dest.Home) { onSelect(Dest.Home) }
-                StreamNavItem(Icons.Rounded.People, "Patients", current == Dest.Patients || current == Dest.PatientDetail) { onSelect(Dest.Patients) }
-                Box(Modifier.size(50.dp).clip(CircleShape).background(c.primary).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onNewVisit), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Add, "New visit", tint = c.onPrimary, modifier = Modifier.size(24.dp))
-                }
-                StreamNavItem(Icons.Rounded.CalendarMonth, "Schedule", current == Dest.Schedule) { onSelect(Dest.Schedule) }
-                StreamNavItem(Icons.Rounded.Settings, "Settings", isSettings(current)) { onSelect(Dest.Settings) }
+            StreamNavItem(Icons.Rounded.Home, "Home", current == Dest.Home) { onSelect(Dest.Home) }
+            StreamNavItem(Icons.Rounded.People, "Patients", current == Dest.Patients || current == Dest.PatientDetail) { onSelect(Dest.Patients) }
+            Box(Modifier.size(50.dp).clip(CircleShape).background(c.primary).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onNewVisit), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Add, "New visit", tint = c.onPrimary, modifier = Modifier.size(24.dp))
             }
+            StreamNavItem(Icons.Rounded.CalendarMonth, "Schedule", current == Dest.Schedule) { onSelect(Dest.Schedule) }
+            StreamNavItem(Icons.Rounded.Settings, "Settings", isSettings(current)) { onSelect(Dest.Settings) }
         }
         return
     }

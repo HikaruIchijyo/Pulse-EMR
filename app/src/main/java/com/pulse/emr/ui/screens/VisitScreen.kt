@@ -405,7 +405,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
     }
 
     if (showAddExam) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
         val cs = MaterialTheme.colorScheme
     ModalBottomSheet(onDismissRequest = { showAddExam = false }, sheetState = sheetState, containerColor = cs.surfaceContainerHigh.copy(alpha = 0.96f), contentColor = cs.onSurface, tonalElevation = 0.dp, scrimColor = cs.scrim.copy(alpha = 0.32f)) {
             LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
@@ -448,7 +448,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
     }
 
     if (showPatientPicker) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
         val cs = MaterialTheme.colorScheme
     ModalBottomSheet(onDismissRequest = { showPatientPicker = false }, sheetState = sheetState, containerColor = cs.surfaceContainerHigh.copy(alpha = 0.96f), contentColor = cs.onSurface, tonalElevation = 0.dp, scrimColor = cs.scrim.copy(alpha = 0.32f)) {
             LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
@@ -561,7 +561,7 @@ private fun RxSectionCard(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultForm: String = "Tab", medicines: List<MedicineTemplate> = emptyList(), onDismiss: () -> Unit, onSave: (RxItem) -> Unit) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val cs = MaterialTheme.colorScheme
     var form by remember { mutableStateOf(existing?.dosageForm ?: defaultForm) }
     var nameValue by remember { mutableStateOf(TextFieldValue(existing?.name ?: "", TextRange((existing?.name ?: "").length))) }
@@ -760,7 +760,7 @@ private val INVESTIGATION_GROUPS: List<Pair<String, List<String>>> = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InvestigationPickerSheet(onDismiss: () -> Unit, onAdd: (List<String>) -> Unit) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val cs = MaterialTheme.colorScheme
     var category by remember { mutableStateOf("Labs") }
     var query by remember { mutableStateOf("") }
@@ -837,7 +837,7 @@ private fun InvestigationPickerSheet(onDismiss: () -> Unit, onAdd: (List<String>
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ScorePickerDialog(defs: List<ScoreDef>, customScores: List<com.pulse.emr.data.CustomScore>, onDismiss: () -> Unit, onApply: (String) -> Unit) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val cs = MaterialTheme.colorScheme
     var selected by remember { mutableStateOf<ScoreDef?>(null) }
     ModalBottomSheet(

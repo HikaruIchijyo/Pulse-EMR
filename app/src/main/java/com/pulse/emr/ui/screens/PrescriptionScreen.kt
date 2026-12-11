@@ -191,7 +191,7 @@ private fun letterheadLabel(l: Letterhead): String = when (l) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PrescriptionRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultForm: String = "Tab", onDismiss: () -> Unit, onSave: (RxItem) -> Unit) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     var form by remember { mutableStateOf(existing?.dosageForm ?: defaultForm) }
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var strength by remember { mutableStateOf(existing?.strength ?: "") }

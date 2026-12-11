@@ -5,12 +5,14 @@
 ### Added
 - Modern (Osler/Stream-inspired) UI as default, with Classic still available in Appearance.
 - Real glass surfaces (translucent tint + edge highlight) for cards, tiles, chips, dock, and home.
+- Glass navigation bar in Modern style (matches Osler-style glass treatment).
 - “Glass cards” toggle in Appearance (Modern) to switch translucent glass vs solid dark cards.
 
 ### Fixed
 - Settings category groups and profile card now use glass tint and readable theme-aware text.
 - Edit Profile qualification/specialization picker fields and picker sheets now follow glass/solid theme (no dark black fields).
 - Patient list/detail/history text readability and bottom-sheet tint/scrim issues.
+- Bottom sheets (score/lab tests/pickers/medicines etc.) open partially and are draggable instead of forcing full height.
 - Home Backup quick action now opens Backup & restore settings.
 - Status-bar spacing so content no longer collides with the clock.
 
