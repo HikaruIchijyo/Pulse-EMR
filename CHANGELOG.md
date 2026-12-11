@@ -9,6 +9,7 @@
 
 ### Fixed
 - Settings category groups and profile card now use glass tint and readable theme-aware text.
+- Edit Profile qualification/specialization picker fields and picker sheets now follow glass/solid theme (no dark black fields).
 - Patient list/detail/history text readability and bottom-sheet tint/scrim issues.
 - Home Backup quick action now opens Backup & restore settings.
 - Status-bar spacing so content no longer collides with the clock.
