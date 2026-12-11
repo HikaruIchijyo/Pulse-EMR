@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.map
 val Context.dataStore by preferencesDataStore("pulse_settings")
 
 enum class ThemeMode { System, Light, Dark, Amoled }
-enum class Accent { Teal, Seafoam, Indigo, Rose, Graphite }
+enum class Accent { Lime, Teal, Seafoam, Indigo, Rose, Graphite }
 enum class Letterhead { PHC, Minimal, ModernCard, Classic, Compact }
 enum class UiStyle { Classic, Stream }
 
@@ -45,7 +45,7 @@ data class DoctorProfile(
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.System,
-    val accent: Accent = Accent.Teal,
+    val accent: Accent = Accent.Lime,
     val letterhead: Letterhead = Letterhead.PHC,
     val filledNav: Boolean = true,
     val profile: DoctorProfile = DoctorProfile(),
@@ -68,7 +68,7 @@ data class AppSettings(
     val onboardingDone: Boolean = false,
     val driveAccessToken: String = "",
     val driveEmail: String = "",
-    val uiStyle: UiStyle = UiStyle.Classic
+    val uiStyle: UiStyle = UiStyle.Stream
 )
 
 class SettingsStore(private val context: Context) {
@@ -116,7 +116,7 @@ class SettingsStore(private val context: Context) {
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
         AppSettings(
             themeMode = runCatching { ThemeMode.valueOf(p[K.THEME] ?: "System") }.getOrDefault(ThemeMode.System),
-            accent = runCatching { Accent.valueOf(p[K.ACCENT] ?: "Teal") }.getOrDefault(Accent.Teal),
+            accent = runCatching { Accent.valueOf(p[K.ACCENT] ?: "Lime") }.getOrDefault(Accent.Lime),
             letterhead = runCatching { Letterhead.valueOf(p[K.LETTERHEAD] ?: "PHC") }.getOrDefault(Letterhead.PHC),
             filledNav = p[K.FILLED_NAV] ?: true,
             profile = DoctorProfile(
@@ -156,7 +156,7 @@ class SettingsStore(private val context: Context) {
             onboardingDone = p[K.ONBOARDING_DONE] ?: false,
             driveAccessToken = p[K.DRIVE_TOKEN] ?: "",
             driveEmail = p[K.DRIVE_EMAIL] ?: "",
-            uiStyle = runCatching { UiStyle.valueOf(p[K.UI_STYLE] ?: "Classic") }.getOrDefault(UiStyle.Classic)
+            uiStyle = runCatching { UiStyle.valueOf(p[K.UI_STYLE] ?: "Stream") }.getOrDefault(UiStyle.Stream)
         )
     }
 

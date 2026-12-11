@@ -249,7 +249,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
                 placeholder = { Text("Chief complaint (default shown)") },
                 minLines = 1,
                 maxLines = 8,
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(20.dp)
             )
         }
         item { SymptomSuggestionRow(complaints.text, symptoms, onPick = { s ->
@@ -265,10 +265,10 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
                     OutlinedTextField(
                         value = selectedTemplate, onValueChange = {}, readOnly = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(templateMenu) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true,
+                        modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(20.dp), singleLine = true,
                         label = { Text("Template") }
                     )
-                    ExposedDropdownMenu(expanded = templateMenu, onDismissRequest = { templateMenu = false }, shape = RoundedCornerShape(16.dp)) {
+                    ExposedDropdownMenu(expanded = templateMenu, onDismissRequest = { templateMenu = false }, shape = RoundedCornerShape(20.dp)) {
                         HISTORY_TEMPLATES.forEach { t ->
                             DropdownMenuItem(text = { Text(t.name) }, onClick = { selectedTemplate = t.name; templateMenu = false })
                         }
@@ -314,7 +314,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
                     Spacer(Modifier.height(8.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         scoreBlocks.forEachIndexed { idx, block ->
-                            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
                                 Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.Top) {
                                     Text(block, fontSize = 12.sp, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
                                     IconButton(onClick = {
@@ -337,7 +337,7 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
                 label = { Text("Provisional diagnosis") },
                 minLines = 1,
                 maxLines = 6,
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(20.dp)
             )
         }
         item { DiagnosisSuggestionRow(diagnosis.text, diagnoses, onPick = { d ->
@@ -391,12 +391,12 @@ fun VisitScreen(vm: PulseViewModel, patientIdArg: Long, visitIdArg: Long, onBack
         item { Spacer(Modifier.height(6.dp)) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { save(false) }, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(16.dp)) {
+                OutlinedButton(onClick = { save(false) }, modifier = Modifier.weight(1f).height(52.dp), shape = androidx.compose.foundation.shape.CircleShape) {
                     Icon(Icons.Rounded.Save, null); Spacer(Modifier.width(6.dp)); Text("Save visit")
                 }
                 Button(onClick = {
                     save(true)
-                }, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(16.dp), enabled = patientIdFk != 0L) {
+                }, modifier = Modifier.weight(1f).height(52.dp), shape = androidx.compose.foundation.shape.CircleShape, enabled = patientIdFk != 0L) {
                     Icon(Icons.Rounded.Description, null); Spacer(Modifier.width(6.dp)); Text("Prescription / PDF")
                 }
             }
@@ -591,12 +591,12 @@ fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultFo
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ExposedDropdownMenuBox(expanded = formMenu, onExpandedChange = { formMenu = !formMenu }, modifier = Modifier.weight(1f)) {
-                        OutlinedTextField(value = form, onValueChange = {}, readOnly = true, label = { Text("Type / Form") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(formMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true)
-                        ExposedDropdownMenu(expanded = formMenu, onDismissRequest = { formMenu = false }, shape = RoundedCornerShape(16.dp)) { forms.forEach { f -> DropdownMenuItem(text = { Text(f) }, onClick = { form = f; formMenu = false }) } }
+                        OutlinedTextField(value = form, onValueChange = {}, readOnly = true, label = { Text("Type / Form") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(formMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(20.dp), singleLine = true)
+                        ExposedDropdownMenu(expanded = formMenu, onDismissRequest = { formMenu = false }, shape = RoundedCornerShape(20.dp)) { forms.forEach { f -> DropdownMenuItem(text = { Text(f) }, onClick = { form = f; formMenu = false }) } }
                     }
                     ExposedDropdownMenuBox(expanded = routeMenu, onExpandedChange = { routeMenu = !routeMenu }, modifier = Modifier.weight(1f)) {
-                        OutlinedTextField(value = route, onValueChange = {}, readOnly = true, label = { Text("Route") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(routeMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true)
-                        ExposedDropdownMenu(expanded = routeMenu, onDismissRequest = { routeMenu = false }, shape = RoundedCornerShape(16.dp)) { routes.forEach { r -> DropdownMenuItem(text = { Text(r) }, onClick = { route = r; routeMenu = false }) } }
+                        OutlinedTextField(value = route, onValueChange = {}, readOnly = true, label = { Text("Route") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(routeMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(20.dp), singleLine = true)
+                        ExposedDropdownMenu(expanded = routeMenu, onDismissRequest = { routeMenu = false }, shape = RoundedCornerShape(20.dp)) { routes.forEach { r -> DropdownMenuItem(text = { Text(r) }, onClick = { route = r; routeMenu = false }) } }
                     }
                 }
             }
@@ -609,7 +609,7 @@ fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultFo
                     placeholder = { Text(if (isInjectionLike()) "e.g. Paracetamol" else "e.g. Amoxicillin") },
                     minLines = 1,
                     maxLines = 4,
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(20.dp)
                 )
             }
             if (name.isNotBlank()) {
@@ -646,8 +646,8 @@ fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultFo
                 item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { SmallField("Strength (amount)", strength, { strength = it }, Modifier.weight(1f), "1g / 500mg"); SmallField("Frequency", freq, { freq = it }, Modifier.weight(1f), "stat / TDS") } }
                 item {
                     ExposedDropdownMenuBox(expanded = fluidMenu, onExpandedChange = { fluidMenu = !fluidMenu }) {
-                        OutlinedTextField(value = fluid, onValueChange = { fluid = it }, label = { Text("Fluid (optional)") }, placeholder = { Text("100ml Normal saline") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(fluidMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true)
-                        ExposedDropdownMenu(expanded = fluidMenu, onDismissRequest = { fluidMenu = false }, shape = RoundedCornerShape(16.dp)) { fluids.forEach { f -> DropdownMenuItem(text = { Text(f) }, onClick = { fluid = f; fluidMenu = false }) } }
+                        OutlinedTextField(value = fluid, onValueChange = { fluid = it }, label = { Text("Fluid (optional)") }, placeholder = { Text("100ml Normal saline") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(fluidMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(20.dp), singleLine = true)
+                        ExposedDropdownMenu(expanded = fluidMenu, onDismissRequest = { fluidMenu = false }, shape = RoundedCornerShape(20.dp)) { fluids.forEach { f -> DropdownMenuItem(text = { Text(f) }, onClick = { fluid = f; fluidMenu = false }) } }
                     }
                 }
                 item { SmallField("Duration / timing", duration, { duration = it }, Modifier.fillMaxWidth(), "stat / once / 3 days") }
@@ -658,7 +658,7 @@ fun VisitRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", defaultFo
             item { Field("Instructions / caution", instr, { instr = it }, placeholder = "after meals, slow IV, etc.") }
             item {
                 val finalDose = if (isInjectionLike()) "" else dose.trim()
-                Button(onClick = { onSave((existing ?: RxItem(prescriptionId = 0)).copy(dosageForm = form, name = name.trim(), strength = strength.trim(), dose = finalDose, route = route.trim(), frequency = freq.trim(), duration = duration.trim(), instruction = instr.trim(), fluid = if (isInjectionLike()) fluid.trim() else "")) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) { Text("Save medicine") }
+                Button(onClick = { onSave((existing ?: RxItem(prescriptionId = 0)).copy(dosageForm = form, name = name.trim(), strength = strength.trim(), dose = finalDose, route = route.trim(), frequency = freq.trim(), duration = duration.trim(), instruction = instr.trim(), fluid = if (isInjectionLike()) fluid.trim() else "")) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth().height(52.dp), shape = androidx.compose.foundation.shape.CircleShape) { Text("Save medicine") }
             }
         }
     }
@@ -669,7 +669,7 @@ private data class SuggestionItem(val label: String, val supporting: String = ""
 private fun SuggestionMenuCard(title: String, items: List<SuggestionItem>) {
     ElevatedCard(
         modifier = Modifier.widthIn(min = 180.dp, max = 320.dp),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
     ) {
         val list = items.distinctBy { it.label.lowercase(Locale.getDefault()) }
@@ -776,7 +776,7 @@ private fun InvestigationPickerSheet(onDismiss: () -> Unit, onAdd: (List<String>
                     leadingIcon = { Icon(Icons.Rounded.Search, null) },
                     trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, null) } },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(20.dp)
                 )
             }
             if (q.isBlank()) {
@@ -790,10 +790,10 @@ private fun InvestigationPickerSheet(onDismiss: () -> Unit, onAdd: (List<String>
                             label = { Text("Category") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(catMenu) },
                             modifier = Modifier.menuAnchor().fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(20.dp),
                             singleLine = true
                         )
-                        ExposedDropdownMenu(expanded = catMenu, onDismissRequest = { catMenu = false }, shape = RoundedCornerShape(16.dp)) {
+                        ExposedDropdownMenu(expanded = catMenu, onDismissRequest = { catMenu = false }, shape = RoundedCornerShape(20.dp)) {
                             INVESTIGATION_GROUPS.forEach { (name, _) ->
                                 DropdownMenuItem(text = { Text(name) }, onClick = { category = name; catMenu = false })
                             }
@@ -820,7 +820,7 @@ private fun InvestigationPickerSheet(onDismiss: () -> Unit, onAdd: (List<String>
                     onClick = { onAdd(selected.toList()) },
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                     enabled = selected.isNotEmpty(),
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(20.dp)
                 ) { Text(if (selected.isEmpty()) "Add selected" else "Add selected (${selected.size})") }
             }
         }
@@ -842,7 +842,7 @@ private fun ScorePickerDialog(defs: List<ScoreDef>, customScores: List<com.pulse
                     item { Text("No scores are enabled. Turn them on in Settings → Clinical scores.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 items(defs, key = { it.key }) { d ->
-                    OutlinedCard(onClick = { selected = d }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                    OutlinedCard(onClick = { selected = d }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
                         Column(Modifier.padding(12.dp)) {
                             Text(d.title, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                             Text(d.subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

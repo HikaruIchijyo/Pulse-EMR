@@ -36,17 +36,17 @@ fun PatientsScreen(vm: PulseViewModel, onOpen: (Long) -> Unit, onNewPatient: () 
                     modifier = Modifier.weight(1f),
                     placeholder = { Text("Search name, phone, ID") },
                     leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                    shape = RoundedCornerShape(16.dp),
+                    shape = androidx.compose.foundation.shape.CircleShape,
                     singleLine = true
                 )
-                FilledTonalIconButton(onClick = onNewPatient, modifier = Modifier.size(52.dp), shape = RoundedCornerShape(16.dp)) {
+                FilledTonalIconButton(onClick = onNewPatient, modifier = Modifier.size(52.dp), shape = androidx.compose.foundation.shape.CircleShape) {
                     Icon(Icons.Rounded.PersonAddAlt1, "New patient")
                 }
             }
             Spacer(Modifier.height(8.dp))
         }
         item {
-            Button(onClick = onNewPatient, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(16.dp)) {
+            Button(onClick = onNewPatient, modifier = Modifier.fillMaxWidth().height(54.dp), shape = androidx.compose.foundation.shape.CircleShape) {
                 Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text("Create new patient")
             }
             Spacer(Modifier.height(10.dp))
@@ -113,7 +113,7 @@ fun AddPatientSheet(existing: Patient? = null, onDismiss: () -> Unit, onSave: (P
                     onSave(base.copy(name = name.trim(), fatherName = father.trim(), age = age.trim(), gender = gender.trim(), phone = phone.trim(), address = address.trim(), allergies = allergies.trim()))
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(20.dp)
             ) { Text(if (existing == null) "Save & continue" else "Save patient") }
         }
     }
@@ -128,9 +128,9 @@ private fun GenderPicker(value: String, onChange: (String) -> Unit, modifier: Mo
         OutlinedTextField(
             value = value, onValueChange = {}, readOnly = true, label = { Text("Gender *", fontSize = 12.sp) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-            modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true
+            modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(20.dp), singleLine = true
         )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, shape = RoundedCornerShape(16.dp)) {
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, shape = RoundedCornerShape(20.dp)) {
             options.forEach { o -> DropdownMenuItem(text = { Text(o) }, onClick = { onChange(o); expanded = false }) }
         }
     }

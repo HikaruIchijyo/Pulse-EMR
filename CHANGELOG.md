@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.1.0-beta.3] - 2026-12-11
+
+### Modern UI (Osler/Stream-inspired) polish
+- Imported `DESIGN.md` and `AGENTS.md` (Modern design language / rules).
+- Added `Lime` accent and made Modern the default interface style (Classic remains available; saved `UiStyle.Stream` id kept for compatibility).
+- Modern home refresh: hero pager, glass chips, tools row, and recent-patient tiles per DESIGN.md.
+- Aligned cards, buttons, search/inputs, and visit/prescription controls to the Modern round/pill style.
+- Kept the stronger glow/translucent Stream surfaces from beta.2.
+
+
 ## [1.1.0-beta.2] - 2026-12-10
 
 ### Stream UI glow fix

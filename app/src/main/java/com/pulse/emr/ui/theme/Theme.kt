@@ -50,7 +50,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-/** Soft radial glows (accent top-left, violet right, cyan bottom) like Osler Stream. */
+/** Modern style ground: soft accent glow top-left, violet/cyan glows. */
 fun Modifier.streamGlow(primary: Color, base: Color, strength: Float): Modifier = drawBehind {
     drawRect(base)
     val w = size.width; val h = size.height
@@ -75,6 +75,7 @@ private fun classicLight(accent: Accent) = lightColorScheme(
         Accent.Indigo -> Color(0xFF4338CA)
         Accent.Rose -> Color(0xFFBE123C)
         Accent.Graphite -> Color(0xFF475555)
+        Accent.Lime -> Color(0xFF4D7C0F)
     },
     onPrimary = Color.White,
     primaryContainer = when (accent) {
@@ -83,6 +84,7 @@ private fun classicLight(accent: Accent) = lightColorScheme(
         Accent.Indigo -> Color(0xFF4338CA)
         Accent.Rose -> Color(0xFFBE123C)
         Accent.Graphite -> Color(0xFF475555)
+        Accent.Lime -> Color(0xFF4D7C0F)
     }.copy(alpha = 0.12f),
     onPrimaryContainer = when (accent) {
         Accent.Teal -> Color(0xFF0F9488)
@@ -90,6 +92,7 @@ private fun classicLight(accent: Accent) = lightColorScheme(
         Accent.Indigo -> Color(0xFF4338CA)
         Accent.Rose -> Color(0xFFBE123C)
         Accent.Graphite -> Color(0xFF475555)
+        Accent.Lime -> Color(0xFF4D7C0F)
     },
     background = Color(0xFFEEF5F4), surface = Color(0xFFEEF5F4),
     surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFE3EEED),
@@ -104,6 +107,7 @@ private fun classicDark(accent: Accent, amoled: Boolean) = darkColorScheme(
         Accent.Indigo -> Color(0xFF818CF8)
         Accent.Rose -> Color(0xFFFB7185)
         Accent.Graphite -> Color(0xFFA8B3B3)
+        Accent.Lime -> Color(0xFFC6F432)
     },
     onPrimary = Color(0xFF04201C),
     primaryContainer = when (accent) {
@@ -112,6 +116,7 @@ private fun classicDark(accent: Accent, amoled: Boolean) = darkColorScheme(
         Accent.Indigo -> Color(0xFF818CF8)
         Accent.Rose -> Color(0xFFFB7185)
         Accent.Graphite -> Color(0xFFA8B3B3)
+        Accent.Lime -> Color(0xFFC6F432)
     }.copy(alpha = 0.18f),
     onPrimaryContainer = when (accent) {
         Accent.Teal -> Color(0xFF2DD4BF)
@@ -119,6 +124,7 @@ private fun classicDark(accent: Accent, amoled: Boolean) = darkColorScheme(
         Accent.Indigo -> Color(0xFF818CF8)
         Accent.Rose -> Color(0xFFFB7185)
         Accent.Graphite -> Color(0xFFA8B3B3)
+        Accent.Lime -> Color(0xFFC6F432)
     },
     background = if (amoled) Color.Black else Color(0xFF081214),
     surface = if (amoled) Color.Black else Color(0xFF081214),
@@ -130,6 +136,7 @@ private fun classicDark(accent: Accent, amoled: Boolean) = darkColorScheme(
 
 private data class AccentPair(val light: Color, val lightContainer: Color, val onLightContainer: Color, val dark: Color, val darkContainer: Color, val onDarkContainer: Color, val darkOnPrimary: Color = Color(0xFF0D1214))
 private fun accentPair(accent: Accent): AccentPair = when (accent) {
+    Accent.Lime -> AccentPair(c(0xFF4D7C0F), c(0xFFE4F2C4), c(0xFF1F3A05), c(0xFFC6F432), c(0xFF2B3510), c(0xFFE6FA9C), c(0xFF14170A))
     Accent.Teal -> AccentPair(c(0xFF0F766E), c(0xFFD3F0EB), c(0xFF053F3A), c(0xFF2DD4BF), c(0xFF14403F), c(0xFFA8F0E4), c(0xFF04201D))
     Accent.Seafoam -> AccentPair(c(0xFF15803D), c(0xFFD5F0DE), c(0xFF0A3B1D), c(0xFF4ADE80), c(0xFF143A22), c(0xFFD3F8E0))
     Accent.Indigo -> AccentPair(c(0xFF4F46E5), c(0xFFE0E1FB), c(0xFF1B1A5E), c(0xFF818CF8), c(0xFF25264F), c(0xFFE0E3FF))

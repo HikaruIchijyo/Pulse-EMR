@@ -341,7 +341,7 @@ private fun Chevron() = Icon(
 @Composable
 private fun AccentDots() {
     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        listOf(0xFF2DD4BF, 0xFF6366F1, 0xFFF43F5E).forEach {
+        listOf(0xFFC6F432, 0xFF2DD4BF, 0xFF6366F1, 0xFFF43F5E).forEach {
             Box(Modifier.size(14.dp).background(Color(it), androidx.compose.foundation.shape.CircleShape))
         }
     }
@@ -380,11 +380,11 @@ fun SettingsAppearanceScreen(vm: PulseViewModel, onBack: () -> Unit) {
         item {
             PulseCard {
                 Text("Interface style", fontWeight = FontWeight.Medium)
-                Text("Classic is the original Pulse look. Stream uses the Osler/Stream-style UI (hero glow, pill dock, Figtree/Bricolage typography).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Classic is the original Pulse look. Modern uses the hero, glass chips, round tiles and pill dock (see DESIGN.md).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     UiStyle.values().forEach { s ->
-                        val label = when (s) { UiStyle.Classic -> "Classic"; UiStyle.Stream -> "Stream" }
+                        val label = when (s) { UiStyle.Classic -> "Classic"; UiStyle.Stream -> "Modern" }
                         FilterChip(selected = settings.uiStyle == s, onClick = { vm.setUiStyle(s) }, label = { Text(label) })
                     }
                 }
@@ -469,7 +469,7 @@ fun SettingsProfileScreen(vm: PulseViewModel, onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Field("Clinic days & timings", profile.clinicTimings, { profile = profile.copy(clinicTimings = it); saved = false }, placeholder = "Mon-Sat, 10:00 to 14:00")
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = { vm.saveProfile(profile); saved = true }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) {
+                Button(onClick = { vm.saveProfile(profile); saved = true }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = androidx.compose.foundation.shape.CircleShape) {
                     Icon(Icons.Rounded.Save, null); Spacer(Modifier.width(8.dp)); Text(if (saved) "Saved" else "Save profile")
                 }
             }
@@ -955,7 +955,7 @@ fun SettingsDriveScreen(vm: PulseViewModel, onBack: () -> Unit) {
                 Spacer(Modifier.height(10.dp))
 
                 if (settings.driveEmail.isNotBlank() || settings.driveAccessToken.isNotBlank()) {
-                    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)) {
+                    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)) {
                         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.AccountCircle, null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(10.dp))
@@ -974,7 +974,7 @@ fun SettingsDriveScreen(vm: PulseViewModel, onBack: () -> Unit) {
                             onClick = { signInLauncher.launch(googleClient.signInIntent) },
                             enabled = !busy,
                             modifier = Modifier.fillMaxWidth().height(48.dp),
-                            shape = RoundedCornerShape(14.dp)
+                            shape = RoundedCornerShape(20.dp)
                         ) {
                             Icon(Icons.Rounded.Login, null)
                             Spacer(Modifier.width(8.dp))
@@ -1097,7 +1097,7 @@ fun SettingsPrivacyScreen(vm: PulseViewModel, onBack: () -> Unit) {
                     onClick = { showDeleteConfirm = true },
                     enabled = !busy,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(20.dp)
                 ) {
                     Icon(Icons.Rounded.DeleteForever, null)
                     Spacer(Modifier.width(8.dp))
@@ -1149,7 +1149,7 @@ fun SettingsScoresScreen(vm: PulseViewModel, onBack: () -> Unit, onAddCustom: ()
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { ScreenHeader("Clinical scores", "Choose scores for visits", onBack = onBack) }
         item {
-            Button(onClick = onAddCustom, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
+            Button(onClick = onAddCustom, modifier = Modifier.fillMaxWidth().height(52.dp), shape = androidx.compose.foundation.shape.CircleShape) {
                 Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text("Add custom score")
             }
         }
@@ -1256,7 +1256,7 @@ fun SettingsDiagnosesScreen(vm: PulseViewModel, onBack: () -> Unit) {
                 leadingIcon = { Icon(Icons.Rounded.Search, null) },
                 trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, null) } },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(20.dp)
             )
         }
         if (grouped.isEmpty()) {
@@ -1380,7 +1380,7 @@ fun SettingsOnboardingScreen(vm: PulseViewModel, onDone: () -> Unit) {
                 onDone()
             },
             modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(20.dp)
         ) { Text("Start using Pulse") }
         Spacer(Modifier.height(16.dp))
     }
@@ -1419,7 +1419,7 @@ private fun PickerField(label: String, value: String, placeholder: String, onCli
             readOnly = true,
             enabled = false,
             trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, null) },
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(20.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 disabledTextColor = MaterialTheme.colorScheme.onSurface,
                 disabledBorderColor = MaterialTheme.colorScheme.outline,
@@ -1470,13 +1470,13 @@ private fun OptionPickerSheet(
                 label = { Text("Other (type your own)") },
                 placeholder = { Text("Type here if not listed") },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(20.dp)
             )
             Button(
                 onClick = { if (custom.isNotBlank()) onSelect(custom.trim()) },
                 enabled = custom.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(20.dp)
             ) { Text("Use typed value") }
         }
     }
@@ -1523,12 +1523,12 @@ private fun MultiOptionPickerSheet(
                     label = { Text("Other (type & add)") },
                     placeholder = { Text("e.g. Diploma") },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(20.dp)
                 )
                 FilledTonalButton(onClick = {
                     val v = custom.trim()
                     if (v.isNotBlank()) { selected = selected + v; custom = "" }
-                }, enabled = custom.isNotBlank(), shape = RoundedCornerShape(12.dp)) { Text("Add") }
+                }, enabled = custom.isNotBlank(), shape = RoundedCornerShape(20.dp)) { Text("Add") }
             }
             Button(
                 onClick = {
@@ -1536,7 +1536,7 @@ private fun MultiOptionPickerSheet(
                     onConfirm(ordered.joinToString(", "))
                 },
                 modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(20.dp)
             ) { Text("Done") }
         }
     }
@@ -1571,7 +1571,7 @@ fun SettingsMedicinesScreen(vm: PulseViewModel, onBack: () -> Unit) {
                     if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, null) }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(20.dp)
             )
         }
         item {
@@ -1717,7 +1717,7 @@ fun SettingsSymptomsScreen(vm: PulseViewModel, onBack: () -> Unit) {
                     if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, null) }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(20.dp)
             )
         }
         if (grouped.isEmpty()) {
@@ -1789,7 +1789,7 @@ fun SettingsCustomScoresScreen(vm: PulseViewModel, onBack: () -> Unit) {
                 OutlinedButton(onClick = { showSample = !showSample }) { Text(if (showSample) "Hide example structure" else "Show example structure") }
                 if (showSample) {
                     Spacer(Modifier.height(8.dp))
-                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                         Text(SAMPLE_SCORE_JSON, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(10.dp))
                     }
                 }
@@ -1802,7 +1802,7 @@ fun SettingsCustomScoresScreen(vm: PulseViewModel, onBack: () -> Unit) {
                     placeholder = { Text("{ \"key\": \"my_score\", ... }") },
                     minLines = 8,
                     maxLines = 16,
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(20.dp)
                 )
                 Spacer(Modifier.height(8.dp))
                 Button(
@@ -1821,7 +1821,7 @@ fun SettingsCustomScoresScreen(vm: PulseViewModel, onBack: () -> Unit) {
                     },
                     enabled = json.isNotBlank(),
                     modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(20.dp)
                 ) { Text("Import score") }
                 message?.let {
                     Spacer(Modifier.height(8.dp))

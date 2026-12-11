@@ -23,10 +23,12 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun Avatar(initials: String, size: Dp = 42.dp) {
+    val c = MaterialTheme.colorScheme
+    val modern = com.pulse.emr.ui.theme.LocalPulse.current.stream
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(size * 0.36f)).background(MaterialTheme.colorScheme.primaryContainer),
+        Modifier.size(size).clip(if (modern) CircleShape else RoundedCornerShape(size * 0.36f)).background(if (modern) c.primary else c.primaryContainer),
         contentAlignment = Alignment.Center
-    ) { Text(initials, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold) }
+    ) { Text(initials, color = if (modern) c.onPrimary else c.primary, fontWeight = FontWeight.Bold, fontFamily = if (modern) com.pulse.emr.ui.theme.Display else null) }
 }
 
 @Composable
@@ -56,7 +58,7 @@ fun PulseCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val stream = com.pulse.emr.ui.theme.LocalPulse.current.stream
-    val shape = if (stream) RoundedCornerShape(24.dp) else RoundedCornerShape(20.dp)
+    val shape = if (stream) RoundedCornerShape(26.dp) else RoundedCornerShape(20.dp)
     val m = if (onClick != null) modifier.fillMaxWidth().clickable(onClick = onClick) else modifier.fillMaxWidth()
     Surface(modifier = m, shape = shape, color = color, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column(Modifier.padding(if (stream) 16.dp else 14.dp), content = content)
@@ -89,17 +91,20 @@ fun RxRow(item: com.pulse.emr.data.RxItem, onEdit: () -> Unit, onDelete: () -> U
 
 @Composable
 fun SectionHeader(title: String, action: String? = null, onAction: () -> Unit = {}) {
+    val modern = com.pulse.emr.ui.theme.LocalPulse.current.stream
     Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(title, style = if (modern) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (action != null) Text(action, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onAction).padding(start = 8.dp))
     }
 }
 
 @Composable
 fun IconBox(icon: ImageVector, desc: String, onClick: () -> Unit) {
+    val modern = com.pulse.emr.ui.theme.LocalPulse.current.stream
+    val shape = if (modern) CircleShape else RoundedCornerShape(14.dp)
     Box(
-        Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)).clickable(onClick = onClick),
+        Modifier.size(if (modern) 44.dp else 40.dp).clip(shape).background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) { Icon(icon, desc, tint = MaterialTheme.colorScheme.onSurface) }
 }
@@ -110,7 +115,7 @@ fun ScreenHeader(title: String, subtitle: String? = null, onBack: (() -> Unit)? 
         if (onBack != null) { IconBox(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack); Spacer(Modifier.width(12.dp)) }
         Column(Modifier.weight(1f)) {
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = if (com.pulse.emr.ui.theme.LocalPulse.current.stream) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
     }
@@ -135,7 +140,7 @@ fun Field(label: String, value: String, onChange: (String) -> Unit, modifier: Mo
         value = value, onValueChange = onChange, modifier = modifier.fillMaxWidth(),
         label = { Text(label) }, placeholder = { if (placeholder.isNotEmpty()) Text(placeholder) },
         // One line by default; grows with the text instead of scrolling inside a fixed box.
-        minLines = lines, maxLines = if (lines == 1) 8 else lines + 3, shape = RoundedCornerShape(14.dp)
+        minLines = lines, maxLines = if (lines == 1) 8 else lines + 3, shape = RoundedCornerShape(if (com.pulse.emr.ui.theme.LocalPulse.current.stream) 20.dp else 14.dp)
     )
 }
 
@@ -145,7 +150,7 @@ fun SmallField(label: String, value: String, onChange: (String) -> Unit, modifie
         value = value, onValueChange = onChange, modifier = modifier,
         label = { Text(label, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         placeholder = { if (placeholder.isNotEmpty()) Text(placeholder, maxLines = 1) },
-        singleLine = true, shape = RoundedCornerShape(12.dp)
+        singleLine = true, shape = RoundedCornerShape(if (com.pulse.emr.ui.theme.LocalPulse.current.stream) 18.dp else 12.dp)
     )
 }
 

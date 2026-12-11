@@ -56,7 +56,7 @@ fun PatientDetailScreen(vm: PulseViewModel, patientId: Long, onBack: () -> Unit,
         }
         item {
             Spacer(Modifier.height(12.dp))
-            Button(onClick = { onNewVisit(p.id) }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)) {
+            Button(onClick = { onNewVisit(p.id) }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = androidx.compose.foundation.shape.CircleShape) {
                 Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text("New visit / prescription")
             }
         }

@@ -121,7 +121,7 @@ private fun MissingScore() {
 
 @Composable
 private fun ScoreSummary(result: ScoreResult) {
-    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)) {
+    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)) {
         Column(Modifier.fillMaxWidth().padding(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(result.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
@@ -136,7 +136,7 @@ private fun ScoreSummary(result: ScoreResult) {
 @Composable
 private fun ScoreSubmit(onClick: () -> Unit) {
     Spacer(Modifier.height(12.dp))
-    Button(onClick = onClick, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp)) {
+    Button(onClick = onClick, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(20.dp)) {
         Text("Save this score")
     }
 }

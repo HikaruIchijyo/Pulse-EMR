@@ -113,10 +113,10 @@ fun PrescriptionScreen(vm: PulseViewModel, visitId: Long, onBack: () -> Unit) {
                         label = { Text("Template") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(letterheadMenu) },
                         modifier = Modifier.menuAnchor().fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(20.dp),
                         singleLine = true
                     )
-                    ExposedDropdownMenu(expanded = letterheadMenu, onDismissRequest = { letterheadMenu = false }, shape = RoundedCornerShape(16.dp)) {
+                    ExposedDropdownMenu(expanded = letterheadMenu, onDismissRequest = { letterheadMenu = false }, shape = androidx.compose.foundation.shape.CircleShape) {
                         Letterhead.entries.forEach { l ->
                             DropdownMenuItem(text = { Text(letterheadLabel(l)) }, onClick = { vm.setLetterhead(l); letterheadMenu = false })
                         }
@@ -145,10 +145,10 @@ fun PrescriptionScreen(vm: PulseViewModel, visitId: Long, onBack: () -> Unit) {
 
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { generatePdf(false) }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(14.dp)) {
+                OutlinedButton(onClick = { generatePdf(false) }, modifier = Modifier.weight(1f).height(48.dp), shape = androidx.compose.foundation.shape.CircleShape) {
                     Icon(Icons.Rounded.PictureAsPdf, null); Spacer(Modifier.width(6.dp)); Text("PDF")
                 }
-                Button(onClick = { generatePdf(true) }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(14.dp)) {
+                Button(onClick = { generatePdf(true) }, modifier = Modifier.weight(1f).height(48.dp), shape = androidx.compose.foundation.shape.CircleShape) {
                     Icon(Icons.Rounded.Print, null); Spacer(Modifier.width(6.dp)); Text("Print")
                 }
             }
@@ -162,7 +162,7 @@ fun PrescriptionScreen(vm: PulseViewModel, visitId: Long, onBack: () -> Unit) {
 
         item {
             Spacer(Modifier.height(4.dp))
-            Button(onClick = { addType = "Any" }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
+            Button(onClick = { addType = "Any" }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = androidx.compose.foundation.shape.CircleShape) {
                 Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text("Add medicine")
             }
         }
@@ -224,12 +224,12 @@ fun PrescriptionRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", de
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ExposedDropdownMenuBox(expanded = formMenu, onExpandedChange = { formMenu = !formMenu }, modifier = Modifier.weight(1f)) {
-                        OutlinedTextField(value = form, onValueChange = {}, readOnly = true, label = { Text("Type / Form") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(formMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true)
-                        ExposedDropdownMenu(expanded = formMenu, onDismissRequest = { formMenu = false }, shape = RoundedCornerShape(16.dp)) { forms.forEach { f -> DropdownMenuItem(text = { Text(f) }, onClick = { form = f; formMenu = false }) } }
+                        OutlinedTextField(value = form, onValueChange = {}, readOnly = true, label = { Text("Type / Form") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(formMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(20.dp), singleLine = true)
+                        ExposedDropdownMenu(expanded = formMenu, onDismissRequest = { formMenu = false }, shape = androidx.compose.foundation.shape.CircleShape) { forms.forEach { f -> DropdownMenuItem(text = { Text(f) }, onClick = { form = f; formMenu = false }) } }
                     }
                     ExposedDropdownMenuBox(expanded = routeMenu, onExpandedChange = { routeMenu = !routeMenu }, modifier = Modifier.weight(1f)) {
-                        OutlinedTextField(value = route, onValueChange = {}, readOnly = true, label = { Text("Route") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(routeMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true)
-                        ExposedDropdownMenu(expanded = routeMenu, onDismissRequest = { routeMenu = false }, shape = RoundedCornerShape(16.dp)) { routes.forEach { r -> DropdownMenuItem(text = { Text(r) }, onClick = { route = r; routeMenu = false }) } }
+                        OutlinedTextField(value = route, onValueChange = {}, readOnly = true, label = { Text("Route") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(routeMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(20.dp), singleLine = true)
+                        ExposedDropdownMenu(expanded = routeMenu, onDismissRequest = { routeMenu = false }, shape = androidx.compose.foundation.shape.CircleShape) { routes.forEach { r -> DropdownMenuItem(text = { Text(r) }, onClick = { route = r; routeMenu = false }) } }
                     }
                 }
             }
@@ -238,8 +238,8 @@ fun PrescriptionRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", de
                 item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { SmallField("Strength (amount)", strength, { strength = it }, Modifier.weight(1f), "1g / 500mg"); SmallField("Frequency", freq, { freq = it }, Modifier.weight(1f), "stat / TDS") } }
                 item {
                     ExposedDropdownMenuBox(expanded = fluidMenu, onExpandedChange = { fluidMenu = !fluidMenu }) {
-                        OutlinedTextField(value = fluid, onValueChange = { fluid = it }, label = { Text("Fluid (optional)") }, placeholder = { Text("100ml Normal saline") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(fluidMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true)
-                        ExposedDropdownMenu(expanded = fluidMenu, onDismissRequest = { fluidMenu = false }, shape = RoundedCornerShape(16.dp)) { fluids.forEach { f -> DropdownMenuItem(text = { Text(f) }, onClick = { fluid = f; fluidMenu = false }) } }
+                        OutlinedTextField(value = fluid, onValueChange = { fluid = it }, label = { Text("Fluid (optional)") }, placeholder = { Text("100ml Normal saline") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(fluidMenu) }, modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(20.dp), singleLine = true)
+                        ExposedDropdownMenu(expanded = fluidMenu, onDismissRequest = { fluidMenu = false }, shape = androidx.compose.foundation.shape.CircleShape) { fluids.forEach { f -> DropdownMenuItem(text = { Text(f) }, onClick = { fluid = f; fluidMenu = false }) } }
                     }
                 }
                 item { SmallField("Duration / timing", duration, { duration = it }, Modifier.fillMaxWidth(), "stat / once / 3 days") }
@@ -250,7 +250,7 @@ fun PrescriptionRxItemSheet(existing: RxItem?, defaultRoute: String = "oral", de
             item { Field("Instructions / caution", instr, { instr = it }, placeholder = "after meals, slow IV, etc.") }
             item {
                 val finalDose = if (isInjectionLike()) "" else dose.trim()
-                Button(onClick = { onSave((existing ?: RxItem(prescriptionId = 0)).copy(dosageForm = form, name = name.trim(), strength = strength.trim(), dose = finalDose, route = route.trim(), frequency = freq.trim(), duration = duration.trim(), instruction = instr.trim(), fluid = if (isInjectionLike()) fluid.trim() else "")) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) { Text("Save medicine") }
+                Button(onClick = { onSave((existing ?: RxItem(prescriptionId = 0)).copy(dosageForm = form, name = name.trim(), strength = strength.trim(), dose = finalDose, route = route.trim(), frequency = freq.trim(), duration = duration.trim(), instruction = instr.trim(), fluid = if (isInjectionLike()) fluid.trim() else "")) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth().height(52.dp), shape = androidx.compose.foundation.shape.CircleShape) { Text("Save medicine") }
             }
         }
     }
